@@ -13,6 +13,20 @@ const toItem = p => ({ id: p.id, name: p.name, price: p.price, stock: p.stock, i
 
 api.get('/api/categories', () => db.prepare('SELECT id, name FROM categories ORDER BY id').all());
 
+api.get('/api/products/hot', () => {
+  const rows = db.prepare(`SELECT p.*, c.name AS category,
+    COALESCE(SUM(CASE WHEN o.status = 'completed' THEN oi.quantity ELSE 0 END), 0) AS sold
+    FROM products p
+    JOIN categories c ON c.id = p.category_id
+    LEFT JOIN order_items oi ON oi.product_id = p.id
+    LEFT JOIN orders o ON o.id = oi.order_id
+    WHERE p.is_active = 1
+    GROUP BY p.id
+    ORDER BY sold DESC, p.id DESC
+    LIMIT 4`).all();
+  return rows.map(p => ({ ...toItem(p), sold: p.sold }));
+});
+
 api.get('/api/products', ctx => {
   const q = ctx.query;
   const toNum = (v, label) => {

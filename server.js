@@ -14,7 +14,7 @@ require('./src/routes/test');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC = path.join(__dirname, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.svg': 'image/svg+xml' };
 
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
@@ -24,7 +24,7 @@ function sendJson(res, status, obj) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 100000) { reject(new HttpError(413, 'Dữ liệu quá lớn.')); req.destroy(); } });
+    req.on('data', c => { data += c; if (data.length > 5 * 1024 * 1024) { reject(new HttpError(413, 'Dữ liệu quá lớn (tối đa 5MB).')); req.destroy(); } });
     req.on('end', () => {
       if (!data) return resolve({});
       try { const o = JSON.parse(data); resolve(o && typeof o === 'object' ? o : {}); }
