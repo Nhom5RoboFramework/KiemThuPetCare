@@ -41,6 +41,11 @@ Chuẩn Bị Ca Kiểm Thử
     Wait Until Location Contains    admin.html
     Wait Until Element Is Visible    id:tabProducts
 
+Xác Nhận Đăng Xuất
+    Click Button    id:logoutButton
+    Wait Until Element Contains    id:logoutButton    Xác nhận đăng xuất?
+    Click Button    id:logoutButton
+
 Thêm Sản Phẩm Vào Giỏ
     [Arguments]    ${maSanPham}    ${soLuong}=1
     Go To    ${DIA_CHI_WEB}/product.html?id=${maSanPham}

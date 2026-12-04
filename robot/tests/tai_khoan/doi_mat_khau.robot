@@ -13,13 +13,13 @@ Documentation     Kiểm thử quy tắc đổi mật khẩu khách hàng.
     Input Password    id:newPassword    Moi12345
     Click Button    id:changePasswordButton
     Wait Until Element Contains    id:passwordMessage    Đổi mật khẩu thành công
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Wait Until Location Contains    login.html
     Input Text    id:email    khach@petcare.vn
     Input Password    id:password    Moi12345
     Click Button    id:loginButton
     Wait Until Location Contains    index.html
-    Wait Until Element Is Visible    id:userName
+    Wait Until Element Is Visible    id:navOrders
 
 [ACC-PASSWORD-02] Đổi mật khẩu từ chối mật khẩu hiện tại sai
     Đăng Nhập Khách Hàng

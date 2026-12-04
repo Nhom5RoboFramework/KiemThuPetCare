@@ -24,7 +24,7 @@ Documentation     Kiểm thử tìm kiếm, lọc, sắp xếp và phân trang s
     Input Text    id:searchInput    pAtE CHO MÈO
     Click Button    id:applyFilter
     Wait Until Element Contains    id:resultCount    1 sản phẩm
-    Page Should Contain Element    xpath://article[contains(@class,'product-card')]//h3[normalize-space()='Pate cho mèo']
+    Wait Until Element Is Visible    xpath://article[contains(@class,'product-card')]//h3[normalize-space()='Pate cho mèo']
 
 [PRD-LIST-03] Lọc sản phẩm theo danh mục
     Select From List By Label    id:categoryFilter    Thức ăn

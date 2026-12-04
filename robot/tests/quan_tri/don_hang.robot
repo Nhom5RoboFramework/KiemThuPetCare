@@ -7,7 +7,7 @@ Documentation     Kiểm thử trạng thái, bộ lọc đơn và thống kê q
 *** Test Cases ***
 [ADMIN-ORDER-01] Quản trị viên chuyển đơn qua các trạng thái hợp lệ
     ${maDon}=    Tạo Đơn Mẫu
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Wait Until Location Contains    login.html
     Đăng Nhập Quản Trị Viên
     Click Button    id:tabOrders
@@ -21,7 +21,7 @@ Documentation     Kiểm thử trạng thái, bộ lọc đơn và thống kê q
 
 [ADMIN-ORDER-04] Thống kê ghi nhận đơn hoàn thành và doanh thu
     ${maDon}=    Tạo Đơn Mẫu
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Wait Until Location Contains    login.html
     Đăng Nhập Quản Trị Viên
     Click Button    id:tabOrders
@@ -37,7 +37,7 @@ Documentation     Kiểm thử trạng thái, bộ lọc đơn và thống kê q
 
 [ADMIN-ORDER-05] Bộ lọc chỉ hiển thị đơn thuộc trạng thái đã chọn
     ${maDon}=    Tạo Đơn Mẫu
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Wait Until Location Contains    login.html
     Đăng Nhập Quản Trị Viên
     Click Button    id:tabOrders
@@ -48,7 +48,7 @@ Documentation     Kiểm thử trạng thái, bộ lọc đơn và thống kê q
 
 [ADMIN-ORDER-02] Nút thao tác đơn chỉ hiển thị theo trạng thái hiện tại
     ${maDon}=    Tạo Đơn Mẫu
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Wait Until Location Contains    login.html
     Đăng Nhập Quản Trị Viên
     Click Button    id:tabOrders
@@ -69,7 +69,7 @@ Documentation     Kiểm thử trạng thái, bộ lọc đơn và thống kê q
     Go To    ${DIA_CHI_WEB}/checkout.html
     Click Button    id:placeOrderButton
     Wait Until Element Is Visible    id:orderSuccess
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Đăng Nhập Quản Trị Viên
     Click Button    id:tabOrders
     Wait Until Element Is Visible    css:button.status-btn[data-status="cancelled"]

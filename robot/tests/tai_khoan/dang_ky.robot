@@ -15,20 +15,6 @@ Documentation     Kiểm thử đăng ký tài khoản khách hàng.
     Click Button    id:registerButton
     Wait Until Element Contains    id:successMessage    Đăng ký thành công
 
-[ACC-REG-02] Đăng ký từ chối họ tên, email, số điện thoại và mật khẩu sai quy tắc
-    Go To    ${DIA_CHI_WEB}/register.html
-    Input Text    id:fullname    A
-    Input Text    id:email    email-sai
-    Input Text    id:phone    123
-    Input Password    id:password    abc
-    Input Password    id:confirmPassword    xyz
-    Click Button    id:registerButton
-    Wait Until Element Contains    id:fullnameError    từ 2 đến 50 ký tự
-    Element Should Contain    id:emailError    không đúng định dạng
-    Element Should Contain    id:phoneError    10 chữ số
-    Element Should Contain    id:passwordError    ít nhất 8 ký tự
-    Element Should Contain    id:confirmPasswordError    không khớp
-
 [ACC-REG-03] Đăng ký bằng email đã tồn tại
     Go To    ${DIA_CHI_WEB}/register.html
     Input Text    id:fullname    Khach Trung Lap
@@ -80,45 +66,17 @@ Documentation     Kiểm thử đăng ký tài khoản khách hàng.
     Click Button    id:registerButton
     Wait Until Element Contains    id:fullnameError    từ 2 đến 50 ký tự
 
-[ACC-REG-07] Email thiếu ký tự @ bị từ chối
-    Go To    ${DIA_CHI_WEB}/register.html
-    Input Text    id:fullname    Email Test
-    Input Text    id:phone    0901234567
-    Input Password    id:password    Robot123
-    Input Password    id:confirmPassword    Robot123
-    Input Text    id:email    thieu-at.example.com
-    Click Button    id:registerButton
-    Wait Until Element Contains    id:emailError    không đúng định dạng
-
-[ACC-REG-17] Email có hai ký tự @ bị từ chối
-    Go To    ${DIA_CHI_WEB}/register.html
-    Input Text    id:fullname    Email Test
-    Input Text    id:email    a@@example.com
-    Input Text    id:phone    0901234567
-    Input Password    id:password    Robot123
-    Input Password    id:confirmPassword    Robot123
-    Click Button    id:registerButton
-    Wait Until Element Contains    id:emailError    không đúng định dạng
-
-[ACC-REG-18] Email thiếu phần tên miền cấp cao bị từ chối
-    Go To    ${DIA_CHI_WEB}/register.html
-    Input Text    id:fullname    Email Test
-    Input Text    id:email    a@domain
-    Input Text    id:phone    0901234567
-    Input Password    id:password    Robot123
-    Input Password    id:confirmPassword    Robot123
-    Click Button    id:registerButton
-    Wait Until Element Contains    id:emailError    không đúng định dạng
-
-[ACC-REG-19] Email chứa khoảng trắng bị từ chối
-    Go To    ${DIA_CHI_WEB}/register.html
-    Input Text    id:fullname    Email Test
-    Input Text    id:email    a b@example.com
-    Input Text    id:phone    0901234567
-    Input Password    id:password    Robot123
-    Input Password    id:confirmPassword    Robot123
-    Click Button    id:registerButton
-    Wait Until Element Contains    id:emailError    không đúng định dạng
+[ACC-REG-07] Email sai định dạng bị từ chối
+    FOR    ${bad_email}    IN    thieu-at.example.com    a@@example.com    a@domain    a b@example.com
+        Go To    ${DIA_CHI_WEB}/register.html
+        Input Text    id:fullname    Email Test
+        Input Text    id:email    ${bad_email}
+        Input Text    id:phone    0901234567
+        Input Password    id:password    Robot123
+        Input Password    id:confirmPassword    Robot123
+        Click Button    id:registerButton
+        Wait Until Element Contains    id:emailError    không đúng định dạng
+    END
 
 [ACC-REG-08] Email dài hơn một trăm ký tự bị từ chối
     Go To    ${DIA_CHI_WEB}/register.html

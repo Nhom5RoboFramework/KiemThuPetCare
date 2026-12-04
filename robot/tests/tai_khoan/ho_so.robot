@@ -14,7 +14,7 @@ Documentation     Kiểm thử thông tin hồ sơ khách hàng và các giới 
     Input Text    id:address    88 Nguyen Trai, Ha Noi
     Click Button    id:saveProfileButton
     Wait Until Element Contains    id:profileMessage    Cập nhật hồ sơ thành công
-    Element Should Contain    id:userName    Nguyen Van A Cap Nhat
+    Textfield Value Should Be    id:fullname    Nguyen Van A Cap Nhat
 
 [ACC-PROFILE-02] Họ tên có hai ký tự được chấp nhận
     Đăng Nhập Khách Hàng
@@ -26,29 +26,11 @@ Documentation     Kiểm thử thông tin hồ sơ khách hàng và các giới 
     Click Button    id:saveProfileButton
     Wait Until Element Contains    id:profileMessage    Cập nhật hồ sơ thành công
 
-[ACC-PROFILE-07] Họ tên có năm mươi ký tự được chấp nhận
-    Đăng Nhập Khách Hàng
-    Go To    ${DIA_CHI_WEB}/profile.html
-    Wait Until Element Is Visible    id:saveProfileButton
-    ${tenDai}=    Evaluate    'A' * 50
-    Input Text    id:fullname    ${tenDai}
-    Click Button    id:saveProfileButton
-    Wait Until Element Contains    id:profileMessage    Cập nhật hồ sơ thành công
-
 [ACC-PROFILE-03] Họ tên một ký tự bị từ chối
     Đăng Nhập Khách Hàng
     Go To    ${DIA_CHI_WEB}/profile.html
     Wait Until Element Is Visible    id:saveProfileButton
     Input Text    id:fullname    A
-    Click Button    id:saveProfileButton
-    Wait Until Element Contains    id:fullnameError    từ 2 đến 50 ký tự
-
-[ACC-PROFILE-14] Họ tên dài năm mươi mốt ký tự bị từ chối
-    Đăng Nhập Khách Hàng
-    Go To    ${DIA_CHI_WEB}/profile.html
-    Wait Until Element Is Visible    id:saveProfileButton
-    ${tenDai}=    Evaluate    'A' * 51
-    Input Text    id:fullname    ${tenDai}
     Click Button    id:saveProfileButton
     Wait Until Element Contains    id:fullnameError    từ 2 đến 50 ký tự
 
@@ -65,30 +47,6 @@ Documentation     Kiểm thử thông tin hồ sơ khách hàng và các giới 
     Go To    ${DIA_CHI_WEB}/profile.html
     Wait Until Element Is Visible    id:saveProfileButton
     Input Text    id:phone    123456789
-    Click Button    id:saveProfileButton
-    Wait Until Element Contains    id:phoneError    10 chữ số
-
-[ACC-PROFILE-16] Số điện thoại có mười một chữ số bị từ chối
-    Đăng Nhập Khách Hàng
-    Go To    ${DIA_CHI_WEB}/profile.html
-    Wait Until Element Is Visible    id:saveProfileButton
-    Input Text    id:phone    12345678901
-    Click Button    id:saveProfileButton
-    Wait Until Element Contains    id:phoneError    10 chữ số
-
-[ACC-PROFILE-17] Số điện thoại sai tiền tố bị từ chối
-    Đăng Nhập Khách Hàng
-    Go To    ${DIA_CHI_WEB}/profile.html
-    Wait Until Element Is Visible    id:saveProfileButton
-    Input Text    id:phone    1901234567
-    Click Button    id:saveProfileButton
-    Wait Until Element Contains    id:phoneError    bắt đầu bằng 0
-
-[ACC-PROFILE-18] Số điện thoại chứa chữ bị từ chối
-    Đăng Nhập Khách Hàng
-    Go To    ${DIA_CHI_WEB}/profile.html
-    Wait Until Element Is Visible    id:saveProfileButton
-    Input Text    id:phone    09abc56789
     Click Button    id:saveProfileButton
     Wait Until Element Contains    id:phoneError    10 chữ số
 

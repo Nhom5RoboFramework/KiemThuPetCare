@@ -46,7 +46,7 @@ Documentation     Kiểm thử quản trị sản phẩm.
     Go To    ${DIA_CHI_WEB}/checkout.html
     Click Button    id:placeOrderButton
     Wait Until Element Is Visible    id:orderSuccess
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Đăng Nhập Quản Trị Viên
     ${dongSanPham}=    Set Variable    xpath://tr[.//b[contains(@class,'p-name') and contains(.,'Pate cho mèo')]]
     Wait Until Element Is Visible    ${dongSanPham}
@@ -81,50 +81,27 @@ Documentation     Kiểm thử quản trị sản phẩm.
     Click Button    id:saveProductButton
     Wait Until Element Contains    id:pNameError    từ 2 đến 100 ký tự
 
-[ADMIN-PRODUCT-06] Quản trị viên từ chối giá bằng không
+[ADMIN-PRODUCT-06] Quản trị viên từ chối giá không hợp lệ (0, âm, thập phân)
     Đăng Nhập Quản Trị Viên
-    Input Text    id:pName    Product Price Test
-    Select From List By Label    id:pCategory    Thức ăn
-    Input Text    id:pStock    1
-    Input Text    id:pPrice    0
-    Click Button    id:saveProductButton
-    Wait Until Element Contains    id:pPriceError    Giá phải là số nguyên lớn hơn 0
+    FOR    ${bad_price}    IN    0    -1    1.5
+        Input Text    id:pName    Product Price Test
+        Select From List By Label    id:pCategory    Thức ăn
+        Input Text    id:pPrice    ${bad_price}
+        Input Text    id:pStock    1
+        Click Button    id:saveProductButton
+        Wait Until Element Contains    id:pPriceError    Giá phải là số nguyên lớn hơn 0
+    END
 
-[ADMIN-PRODUCT-07] Quản trị viên từ chối giá âm
+[ADMIN-PRODUCT-09] Quản trị viên từ chối tồn kho không hợp lệ (âm, thập phân)
     Đăng Nhập Quản Trị Viên
-    Input Text    id:pName    Product Price Test
-    Select From List By Label    id:pCategory    Thức ăn
-    Input Text    id:pStock    1
-    Input Text    id:pPrice    -1
-    Click Button    id:saveProductButton
-    Wait Until Element Contains    id:pPriceError    Giá phải là số nguyên lớn hơn 0
-
-[ADMIN-PRODUCT-08] Quản trị viên từ chối giá thập phân
-    Đăng Nhập Quản Trị Viên
-    Input Text    id:pName    Product Price Test
-    Select From List By Label    id:pCategory    Thức ăn
-    Input Text    id:pStock    1
-    Input Text    id:pPrice    1.5
-    Click Button    id:saveProductButton
-    Wait Until Element Contains    id:pPriceError    Giá phải là số nguyên lớn hơn 0
-
-[ADMIN-PRODUCT-09] Quản trị viên từ chối tồn kho âm
-    Đăng Nhập Quản Trị Viên
-    Input Text    id:pName    Product Stock Test
-    Select From List By Label    id:pCategory    Thức ăn
-    Input Text    id:pPrice    1000
-    Input Text    id:pStock    -1
-    Click Button    id:saveProductButton
-    Wait Until Element Contains    id:pStockError    Tồn kho phải là số nguyên không âm
-
-[ADMIN-PRODUCT-10] Quản trị viên từ chối tồn kho thập phân
-    Đăng Nhập Quản Trị Viên
-    Input Text    id:pName    Product Stock Test
-    Select From List By Label    id:pCategory    Thức ăn
-    Input Text    id:pPrice    1000
-    Input Text    id:pStock    1.5
-    Click Button    id:saveProductButton
-    Wait Until Element Contains    id:pStockError    Tồn kho phải là số nguyên không âm
+    FOR    ${bad_stock}    IN    -1    1.5
+        Input Text    id:pName    Product Stock Test
+        Select From List By Label    id:pCategory    Thức ăn
+        Input Text    id:pPrice    1000
+        Input Text    id:pStock    ${bad_stock}
+        Click Button    id:saveProductButton
+        Wait Until Element Contains    id:pStockError    Tồn kho phải là số nguyên không âm
+    END
 
 [ADMIN-PRODUCT-11] Quản trị viên chấp nhận giá nhỏ nhất và tồn kho bằng không
     Đăng Nhập Quản Trị Viên
@@ -134,4 +111,4 @@ Documentation     Kiểm thử quản trị sản phẩm.
     Input Text    id:pStock    0
     Click Button    id:saveProductButton
     Wait Until Element Contains    id:productMessage    Đã thêm sản phẩm
-    Page Should Contain Element    xpath://tr[.//b[contains(@class,'p-name') and contains(.,'P0')]][.//td[contains(@class,'p-stock') and normalize-space()='0']]
+    Page Should Contain Element    xpath://tr[.//b[contains(@class,'p-name') and contains(.,'P0')]][.//td[contains(@class,'p-stock') and normalize-space()='0 Hết hàng']]
