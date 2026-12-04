@@ -41,20 +41,22 @@
 
   function renderHeader() {
     const h = $('site-header'); if (!h) return;
+    const isAdmin = user && user.role === 'admin';
     const auth = user
-      ? `<span class="hello">Xin chào, <b id="userName">${esc(user.fullname)}</b></span>
-         <a href="orders.html" id="navOrders">Đơn hàng</a>
+      ? `${!isAdmin ? '<a href="orders.html" id="navOrders">Đơn hàng</a>' : ''}
          <a href="profile.html" id="navProfile">Hồ sơ</a>
-         ${user.role === 'admin' ? '<a href="admin.html" id="navAdmin">Quản trị</a>' : ''}
+         ${isAdmin ? '<a href="admin.html" id="navAdmin">Quản trị</a>' : ''}
          <button class="link-btn" id="logoutButton" type="button">Đăng xuất</button>`
       : `<a href="login.html" id="navLogin">Đăng nhập</a><a href="register.html" id="navRegister">Đăng ký</a>`;
     h.innerHTML = `<header class="header"><div class="header-inner">
       <a class="logo" href="index.html" id="logo">🐾 PetCare</a>
-      <form class="search" id="headerSearch"><input id="headerSearchInput" placeholder="Tìm sản phẩm..." autocomplete="off"><button type="submit" id="headerSearchButton">Tìm</button></form>
       <nav class="nav"><a href="index.html" id="navProducts">Sản phẩm</a>
-        <a href="cart.html" id="navCart">Giỏ hàng <span class="badge" id="cartCount">0</span></a>${auth}</nav></div></header>`;
-    $('headerSearch').addEventListener('submit', e => { e.preventDefault(); const q = $('headerSearchInput').value.trim(); location.href = 'index.html' + (q ? '?q=' + encodeURIComponent(q) : ''); });
-    const lb = $('logoutButton'); if (lb) lb.addEventListener('click', logout);
+        ${!isAdmin ? '<a href="cart.html" id="navCart">Giỏ hàng <span class="badge" id="cartCount">0</span></a>' : ''}${auth}</nav></div></header>`;
+    const lb = $('logoutButton');
+    if (lb) lb.addEventListener('click', () => {
+      if (lb.dataset.armed !== '1') { lb.dataset.armed = '1'; lb.textContent = 'Xác nhận đăng xuất?'; return; }
+      logout();
+    });
   }
 
   const ready = (async () => {

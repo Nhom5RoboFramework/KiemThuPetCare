@@ -17,6 +17,11 @@
       <button class="btn" type="submit" id="placeOrderButton">Đặt hàng</button>
     </form>
     <div class="card" style="flex:1;min-width:260px"><h2 style="margin-top:0">Đơn hàng của bạn</h2><div id="summary"></div>
+      <div class="row" style="margin-top:14px;align-items:flex-end">
+        <div class="field" style="margin:0;flex:2"><label for="voucherCode">Mã giảm giá</label><input id="voucherCode" type="text" placeholder="Nhập mã voucher"></div>
+        <button class="btn btn-outline btn-sm" type="button" id="applyVoucherBtn" style="height:44px">Áp dụng</button>
+      </div>
+      <div class="hint" id="voucherMessage"></div>
       <p style="margin-top:12px;font-weight:700">Tổng tiền: <span id="orderTotal" style="color:var(--orange)"></span></p></div>
   </div>
   <div class="card" id="orderSuccess" style="display:none"><h2 style="margin-top:0">Đặt hàng thành công 🎉</h2>
@@ -35,10 +40,27 @@
   $('receiver').value = u.fullname; $('phone').value = u.phone || ''; $('address').value = u.address || '';
   $('summary').innerHTML = c.data.items.map(i => `<p class="summary-item">${esc(i.name)} × ${i.quantity} <span style="float:right">${money(i.lineTotal)}</span></p>`).join('');
   $('orderTotal').textContent = money(c.data.total);
+  let appliedVoucher = '';
+  $('applyVoucherBtn').addEventListener('click', async () => {
+    const code = $('voucherCode').value.trim();
+    if (!code) { appliedVoucher = ''; $('voucherMessage').textContent = ''; $('orderTotal').textContent = money(c.data.total); return; }
+    const r = await call('POST', '/api/vouchers/check', { code, subtotal: c.data.total });
+    if (r.status === 200) {
+      appliedVoucher = r.data.code;
+      $('voucherMessage').style.color = 'var(--green-dark)';
+      $('voucherMessage').textContent = `Đã áp dụng ${r.data.code}: giảm ${money(r.data.discount)}`;
+      $('orderTotal').textContent = money(r.data.finalTotal);
+    } else {
+      appliedVoucher = '';
+      $('voucherMessage').style.color = 'var(--red)';
+      $('voucherMessage').textContent = r.data.error || 'Mã không hợp lệ.';
+      $('orderTotal').textContent = money(c.data.total);
+    }
+  });
   $('checkoutForm').addEventListener('submit', async e => {
     e.preventDefault(); setErrors(F, {}); setMsg('orderError', '');
     const pm = document.querySelector('input[name=paymentMethod]:checked');
-    const r = await call('POST', '/api/orders', { receiver: $('receiver').value, phone: $('phone').value, address: $('address').value, paymentMethod: pm ? pm.value : '' });
+    const r = await call('POST', '/api/orders', { receiver: $('receiver').value, phone: $('phone').value, address: $('address').value, paymentMethod: pm ? pm.value : '', voucherCode: appliedVoucher });
     if (r.status === 201) {
       $('checkoutBox').style.display = 'none'; $('orderSuccess').style.display = 'block';
       $('orderCode').textContent = r.data.code; $('orderTotalDone').textContent = money(r.data.total); PetCare.refreshCartCount();

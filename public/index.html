@@ -2,6 +2,18 @@
 <html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Danh sách sản phẩm - PetCare</title><link rel="stylesheet" href="css/style.css"></head>
 <body><div id="site-header"></div>
 <main class="container">
+  <section class="hero-banner">
+    <div>
+      <span class="hero-badge">🐾 SIÊU THỊ THÚ CƯNG PETCARE</span>
+      <h2>Chăm sóc Boss yêu trọn vẹn mỗi ngày</h2>
+      <p>Thức ăn dinh dưỡng, phụ kiện, đồ chơi chính hãng. Giao nhanh toàn quốc — nhập mã <strong>PETFIX10</strong> giảm ngay 10.000đ!</p>
+      <a class="btn" href="#productList">Mua sắm ngay</a>
+    </div>
+  </section>
+  <section id="hotSection" style="display:none;margin-bottom:24px">
+    <h2>Mặt hàng hot 🔥</h2>
+    <div class="product-list" id="hotProductList"></div>
+  </section>
   <h1>Danh sách sản phẩm 🐾</h1>
   <p class="sub">Đồ dùng chăm sóc thú cưng: tìm kiếm, lọc theo danh mục, khoảng giá và sắp xếp.</p>
   <form class="filters" id="filterForm">
@@ -33,9 +45,27 @@
 
   const cats = await call('GET', '/api/categories');
   (cats.data || []).forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; $('categoryFilter').appendChild(o); });
+
+  const renderCard = i => `<article class="product-card" data-id="${i.id}">
+      <div class="product-image">${i.image && (i.image.startsWith('/') || i.image.startsWith('http')) ? `<img src="${esc(i.image)}" alt="${esc(i.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:12px">` : esc(i.image)}</div>
+      <h3 class="product-name">${esc(i.name)}</h3>
+      <span class="category-tag">${esc(i.category)}</span>
+      <p class="product-price">${money(i.price)}</p>
+      <p class="product-stock ${i.stock === 0 ? 'out' : ''}">${i.stock === 0 ? 'Hết hàng' : 'Còn ' + i.stock + ' sản phẩm'}</p>
+      <a class="btn btn-outline detail-link" href="product.html?id=${i.id}">Xem chi tiết</a></article>`;
+
+  let hasHot = false;
+  const hot = await call('GET', '/api/products/hot');
+  if (hot.status === 200 && (hot.data || []).length) {
+    hasHot = true;
+    $('hotSection').style.display = 'block';
+    $('hotProductList').innerHTML = hot.data.map(renderCard).join('');
+  }
   function fillForm() { $('searchInput').value = state.q; $('categoryFilter').value = state.category; $('minPrice').value = state.minPrice; $('maxPrice').value = state.maxPrice; $('sortSelect').value = state.sort; }
 
   async function load() {
+    const isFiltering = !!(state.q || state.category || state.minPrice || state.maxPrice || (state.sort && state.sort !== 'newest'));
+    if (hasHot) $('hotSection').style.display = isFiltering ? 'none' : 'block';
     const p = new URLSearchParams();
     ['q', 'category', 'minPrice', 'maxPrice', 'sort'].forEach(k => { if (state[k]) p.set(k, state[k]); });
     p.set('page', state.page);
@@ -47,13 +77,7 @@
     $('resultCount').textContent = d.total + ' sản phẩm';
     $('emptyMessage').style.display = d.total === 0 ? 'block' : 'none';
     $('pagination').style.display = d.total === 0 ? 'none' : 'flex';
-    $('productList').innerHTML = d.items.map(i => `<article class="product-card" data-id="${i.id}">
-      <div class="product-image">${esc(i.image)}</div>
-      <h3 class="product-name">${esc(i.name)}</h3>
-      <span class="category-tag">${esc(i.category)}</span>
-      <p class="product-price">${money(i.price)}</p>
-      <p class="product-stock ${i.stock === 0 ? 'out' : ''}">${i.stock === 0 ? 'Hết hàng' : 'Còn ' + i.stock + ' sản phẩm'}</p>
-      <a class="btn btn-outline detail-link" href="product.html?id=${i.id}">Xem chi tiết</a></article>`).join('');
+    $('productList').innerHTML = d.items.map(renderCard).join('');
     $('pageInfo').textContent = `Trang ${d.page}/${d.totalPages}`;
     $('prevPage').disabled = d.page <= 1; $('nextPage').disabled = d.page >= d.totalPages;
   }
