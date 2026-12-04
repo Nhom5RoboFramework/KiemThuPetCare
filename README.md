@@ -115,11 +115,11 @@ Bộ kiểm thử được phát triển theo từng nhóm chức năng bằng R
 
 Yêu cầu: Python 3.10 trở lên, Google Chrome và Node.js theo phần Chạy ở trên. Tại thư mục gốc repo, mở hai terminal PowerShell.
 
-Terminal thứ nhất: cài dependency gửi thư SMTP cho môi trường test, rồi khởi động máy chủ kiểm thử (gồm web server cổng 3101 và SMTP sink cổng 2525):
+Chỉ chạy một trong hai chế độ máy chủ tại một thời điểm. Để chạy kiểm thử tự động, mở terminal thứ nhất và khởi động máy chủ test (web cổng 3101, SMTP sink cổng 2525; thư không được gửi ra Internet):
 
 ```
 npm install
-node cong_cu/server.js
+npm run start:test
 ```
 
 Terminal thứ hai: tạo môi trường Python, cài các thư viện từ file requirements rồi chạy suite:
@@ -155,3 +155,20 @@ robot --outputdir robot/results/dang_xuat robot/tests/tai_khoan/dang_xuat.robot
 Máy chủ kiểm thử dùng cổng `3101` và database riêng `robot/.test-data/petcare.db`; database ứng dụng mặc định không bị tác động. Mỗi test case nạp lại dữ liệu mẫu qua `POST /api/test/reset`. Báo cáo được tạo trong `robot/results`.
 
 Sau khi chạy xong, nhấn `Ctrl+C` ở terminal thứ nhất để dừng máy chủ kiểm thử.
+
+### Chạy gửi email thật
+
+Dừng máy chủ test trước bằng `Ctrl+C`. Cấu hình các biến môi trường SMTP theo nhà cung cấp email của bạn, rồi chạy `npm start`. Ví dụ trong PowerShell (thay các giá trị mẫu bằng thông tin SMTP thật; không đưa mật khẩu lên GitHub):
+
+```
+$env:APP_BASE_URL = "http://localhost:3000"
+$env:SMTP_HOST = "<máy-chủ-SMTP>"
+$env:SMTP_PORT = "587"
+$env:SMTP_SECURE = "false"
+$env:SMTP_USER = "<tài-khoản-SMTP>"
+$env:SMTP_PASS = "<mật-khẩu-ứng-dụng>"
+$env:SMTP_FROM = "PetCare <địa-chỉ-gửi-email>"
+npm start
+```
+
+Email thật chỉ được gửi khi cấu hình SMTP hợp lệ. `APP_BASE_URL` phải là địa chỉ người nhận có thể mở để xác minh tài khoản. Mở terminal mới sẽ cần cấu hình lại các biến môi trường.

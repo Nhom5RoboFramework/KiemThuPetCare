@@ -5,8 +5,27 @@ const { requireAuth } = require('../auth');
 const { rules, collect } = require('../validate');
 const { formatOrder, cancelAndRestock } = require('../orders');
 
+function calcVoucherDiscount(code, subtotal) {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return { discount: 0, voucher: null };
+  const v = db.prepare('SELECT * FROM vouchers WHERE UPPER(code) = ?').get(c);
+  if (!v || !v.is_active) throw new HttpError(400, 'Mã giảm giá không tồn tại hoặc đã ngừng áp dụng.');
+  if (v.expires_at && new Date(v.expires_at) < new Date()) throw new HttpError(400, 'Mã giảm giá đã hết hạn.');
+  if (v.max_uses > 0 && v.used_count >= v.max_uses) throw new HttpError(400, 'Mã giảm giá đã hết lượt sử dụng.');
+  if (subtotal < v.min_order) throw new HttpError(400, `Đơn hàng tối thiểu ${v.min_order.toLocaleString('vi-VN')}đ để dùng mã này.`);
+  const discount = v.type === 'percent' ? Math.min(subtotal, Math.floor(subtotal * v.value / 100)) : Math.min(subtotal, v.value);
+  return { discount, voucher: v };
+}
+
+api.post('/api/vouchers/check', requireAuth, ctx => {
+  const subtotal = Number(ctx.body.subtotal || 0);
+  const { discount, voucher } = calcVoucherDiscount(ctx.body.code, subtotal);
+  return { code: voucher.code, discount, finalTotal: Math.max(0, subtotal - discount) };
+});
+
 // FR16 – Đặt hàng: tạo đơn, trừ tồn kho, xóa giỏ trong cùng một giao dịch
 api.post('/api/orders', requireAuth, ctx => {
+  if (ctx.user && ctx.user.role === 'admin') throw new HttpError(403, 'Tài khoản quản trị không thể thực hiện chức năng mua hàng.');
   const b = ctx.body;
   const errors = collect({
     receiver: rules.receiver(b.receiver),
@@ -25,9 +44,12 @@ api.post('/api/orders', requireAuth, ctx => {
       if (!r.is_active) throw new HttpError(400, `Sản phẩm "${r.name}" đã ngừng bán.`);
       if (r.quantity > r.stock) throw new HttpError(400, `Sản phẩm "${r.name}" chỉ còn ${r.stock} trong kho.`);
     }
-    const total = rows.reduce((s, r) => s + r.price * r.quantity, 0);
+    const subtotal = rows.reduce((s, r) => s + r.price * r.quantity, 0);
+    const { discount, voucher } = calcVoucherDiscount(b.voucherCode, subtotal);
+    const total = Math.max(0, subtotal - discount);
     const res = db.prepare('INSERT INTO orders (user_id, status, total, receiver, phone, address, payment_method, created_at) VALUES (?,?,?,?,?,?,?,?)')
       .run(ctx.user.id, 'pending', total, String(b.receiver).trim(), String(b.phone).trim(), String(b.address).trim(), b.paymentMethod, new Date().toISOString());
+    if (voucher) db.prepare('UPDATE vouchers SET used_count = used_count + 1 WHERE id = ?').run(voucher.id);
     const id = Number(res.lastInsertRowid);
     db.prepare('UPDATE orders SET code = ? WHERE id = ?').run('PC' + String(id).padStart(6, '0'), id);
     const insI = db.prepare('INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity) VALUES (?,?,?,?,?)');

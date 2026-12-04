@@ -9,7 +9,9 @@ Documentation     Kiểm thử trang chi tiết và trạng thái bán sản ph�
     Input Text    id:searchInput    Pate cho mèo
     Click Button    id:applyFilter
     Wait Until Element Contains    id:resultCount    1 sản phẩm
-    Click Element    xpath://article[contains(@class,'product-card')][.//h3[normalize-space()='Pate cho mèo']]//a[contains(@class,'detail-link')]
+    ${sanPham}=    Set Variable    xpath://article[contains(@class,'product-card')][.//h3[normalize-space()='Pate cho mèo']]
+    Wait Until Element Is Visible    ${sanPham}
+    Click Element    ${sanPham}//a[contains(@class,'detail-link')]
     Wait Until Element Contains    id:productName    Pate cho mèo
     Page Should Contain Element    id:productDescription
 

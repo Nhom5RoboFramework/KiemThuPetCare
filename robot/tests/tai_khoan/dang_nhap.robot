@@ -11,8 +11,8 @@ Documentation     Kiểm thử đăng nhập, khóa tài khoản và phân quy�
     Input Password    id:password    Khach123
     Click Button    id:loginButton
     Wait Until Location Contains    index.html
-    Wait Until Element Is Visible    id:userName
-    Element Should Contain    id:userName    Nguyễn Văn A
+    Wait Until Element Is Visible    id:navOrders
+    Page Should Contain Element    id:navProfile
 
 [ACC-LOGIN-02] Đăng nhập với mật khẩu sai
     Go To    ${DIA_CHI_WEB}/login.html
@@ -52,7 +52,7 @@ Documentation     Kiểm thử đăng nhập, khóa tài khoản và phân quy�
     Input Password    id:password    Khach123
     Click Button    id:loginButton
     Wait Until Location Contains    index.html
-    Wait Until Element Is Visible    id:userName
+    Wait Until Element Is Visible    id:navOrders
 
 [ACC-LOGIN-06] Đăng nhập đúng sẽ xóa số lần nhập sai trước đó
     Go To    ${DIA_CHI_WEB}/login.html
@@ -63,7 +63,7 @@ Documentation     Kiểm thử đăng nhập, khóa tài khoản và phân quy�
     Input Password    id:password    Khach123
     Click Button    id:loginButton
     Wait Until Location Contains    index.html
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Wait Until Location Contains    login.html
     Input Text    id:email    khach@petcare.vn
     FOR    ${lanThu}    IN RANGE    4
@@ -106,7 +106,7 @@ Documentation     Kiểm thử đăng nhập, khóa tài khoản và phân quy�
     Input Password    id:password    Khach123
     Click Button    id:loginButton
     Wait Until Location Contains    index.html
-    Wait Until Element Is Visible    id:userName
+    Wait Until Element Is Visible    id:navOrders
 
 [ACC-LOGIN-09] Tài khoản bị quản trị viên khóa không đăng nhập được
     Go To    ${DIA_CHI_WEB}/login.html

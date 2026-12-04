@@ -14,7 +14,7 @@ Documentation     Kiểm thử khóa, mở khóa người dùng và bảo vệ t
     Wait Until Element Contains    id:userMessage    Đã mở khóa tài khoản
     Click Button    ${nguoiDungBiKhoa}//button[contains(@class,'toggle-lock')]
     Wait Until Element Contains    id:userMessage    Đã khóa tài khoản
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Go To    ${DIA_CHI_WEB}/login.html
     Input Text    id:email    khoa@petcare.vn
     Input Password    id:password    Khoa1234
@@ -35,7 +35,7 @@ Documentation     Kiểm thử khóa, mở khóa người dùng và bảo vệ t
     Wait Until Element Is Visible    ${dongKhach}
     Click Button    ${dongKhach}//button[contains(@class,'toggle-lock')]
     Wait Until Element Contains    id:userMessage    Đã khóa tài khoản
-    Click Button    id:logoutButton
+    Xác Nhận Đăng Xuất
     Go To    ${DIA_CHI_WEB}/login.html
     Input Text    id:email    khach@petcare.vn
     Input Password    id:password    Khach123

@@ -1,9 +1,17 @@
 // Module D – Quản trị (FR19–FR24).
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const { api, HttpError } = require('../router');
 const { db, tx } = require('../db');
 const { requireAdmin } = require('../auth');
 const { collect, isInt } = require('../validate');
 const { STATUS_TEXT, TRANSITIONS, formatOrder, cancelAndRestock } = require('../orders');
+
+function logAudit(ctx, action, target, detail = '') {
+  db.prepare('INSERT INTO audit_logs (user_id, user_email, action, target, detail, created_at) VALUES (?,?,?,?,?,?)')
+    .run(ctx.user?.id || null, ctx.user?.email || '', action, String(target), String(detail), new Date().toISOString());
+}
 
 function productErrors(b) {
   const name = String(b.name ?? '').trim();
@@ -41,6 +49,15 @@ api.put('/api/admin/products/:id', requireAdmin, ctx => {
   return adminProduct(db.prepare('SELECT p.*, c.name AS category FROM products p JOIN categories c ON c.id = p.category_id WHERE p.id = ?').get(id));
 });
 
+api.put('/api/admin/products/:id/toggle', requireAdmin, ctx => {
+  const id = Number(ctx.params.id);
+  const cur = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+  if (!cur) throw new HttpError(404, 'Không tìm thấy sản phẩm.');
+  const next = cur.is_active ? 0 : 1;
+  db.prepare('UPDATE products SET is_active = ? WHERE id = ?').run(next, id);
+  return adminProduct(db.prepare('SELECT p.*, c.name AS category FROM products p JOIN categories c ON c.id = p.category_id WHERE p.id = ?').get(id));
+});
+
 // FR20 – Xóa sản phẩm: đã có trong đơn thì chỉ ẩn
 api.delete('/api/admin/products/:id', requireAdmin, ctx => {
   const id = Number(ctx.params.id);
@@ -57,8 +74,11 @@ api.delete('/api/admin/products/:id', requireAdmin, ctx => {
 api.get('/api/admin/orders', requireAdmin, ctx => {
   const st = ctx.query.status;
   if (st && !STATUS_TEXT[st]) throw new HttpError(400, 'Trạng thái không hợp lệ.');
+  const q = String(ctx.query.q || '').trim().toLowerCase();
   const sql = `SELECT o.*, u.fullname AS customer_name, u.email AS customer_email FROM orders o JOIN users u ON u.id = o.user_id ${st ? 'WHERE o.status = ?' : ''} ORDER BY o.id DESC`;
-  return (st ? db.prepare(sql).all(st) : db.prepare(sql).all()).map(o => formatOrder(o, false));
+  let rows = (st ? db.prepare(sql).all(st) : db.prepare(sql).all()).map(o => formatOrder(o, false));
+  if (q) rows = rows.filter(o => o.code.toLowerCase().includes(q) || (o.customerName || '').toLowerCase().includes(q) || (o.customerEmail || '').toLowerCase().includes(q));
+  return rows;
 });
 api.get('/api/admin/orders/:id', requireAdmin, ctx => {
   const o = db.prepare('SELECT o.*, u.fullname AS customer_name, u.email AS customer_email FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?').get(Number(ctx.params.id));
@@ -75,12 +95,20 @@ api.put('/api/admin/orders/:id/status', requireAdmin, ctx => {
   if (!TRANSITIONS[o.status].includes(next))
     throw new HttpError(400, `Không thể chuyển từ "${STATUS_TEXT[o.status]}" sang "${STATUS_TEXT[next]}".`);
   tx(() => { if (next === 'cancelled') cancelAndRestock(o.id); else db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, o.id); });
+  logAudit(ctx, 'Đổi trạng thái đơn', o.code, `${STATUS_TEXT[o.status]} -> ${STATUS_TEXT[next]}`);
   return formatOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(o.id), true);
 });
 
 // FR23 – Khóa, mở tài khoản
 const userRow = u => ({ id: u.id, fullname: u.fullname, email: u.email, phone: u.phone, role: u.role, status: u.status, emailVerified: Boolean(u.email_verified), createdAt: u.created_at });
 api.get('/api/admin/users', requireAdmin, () => db.prepare('SELECT * FROM users ORDER BY id').all().map(userRow));
+api.get('/api/admin/users/:id/orders', requireAdmin, ctx => {
+  const id = Number(ctx.params.id);
+  const u = db.prepare('SELECT id, fullname, email FROM users WHERE id = ?').get(id);
+  if (!u) throw new HttpError(404, 'Không tìm thấy tài khoản.');
+  const orders = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC').all(id).map(o => formatOrder(o, false));
+  return { user: u, orders };
+});
 api.put('/api/admin/users/:id/status', requireAdmin, ctx => {
   const id = Number(ctx.params.id), st = ctx.body.status;
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
@@ -88,14 +116,128 @@ api.put('/api/admin/users/:id/status', requireAdmin, ctx => {
   if (!['active', 'locked'].includes(st)) throw new HttpError(400, 'Trạng thái không hợp lệ.');
   if (id === ctx.user.id) throw new HttpError(400, 'Không thể tự khóa tài khoản của chính mình.');
   db.prepare('UPDATE users SET status = ?, failed_attempts = 0, locked_until = 0 WHERE id = ?').run(st, id);
+  logAudit(ctx, st === 'locked' ? 'Khóa tài khoản' : 'Mở khóa tài khoản', u.email);
   return userRow(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
 });
 
-// FR24 – Thống kê
-api.get('/api/admin/stats', requireAdmin, () => {
+// FR24 – Thống kê (hỗ trợ lọc ngày & top sản phẩm)
+api.get('/api/admin/stats', requireAdmin, ctx => {
+  const from = String(ctx.query.from || '').trim(), to = String(ctx.query.to || '').trim();
+  const conds = [], args = [];
+  if (from) { conds.push("date(created_at) >= date(?)"); args.push(from); }
+  if (to) { conds.push("date(created_at) <= date(?)"); args.push(to); }
+  const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
   const byStatus = {};
   Object.keys(STATUS_TEXT).forEach(s => { byStatus[s] = 0; });
-  db.prepare('SELECT status, COUNT(*) AS n FROM orders GROUP BY status').all().forEach(r => { byStatus[r.status] = r.n; });
-  const revenue = db.prepare("SELECT COALESCE(SUM(total), 0) AS s FROM orders WHERE status = 'completed'").get().s;
-  return { ordersByStatus: byStatus, totalOrders: Object.values(byStatus).reduce((a, b) => a + b, 0), revenue };
+  db.prepare(`SELECT status, COUNT(*) AS n FROM orders ${where} GROUP BY status`).all(...args).forEach(r => { byStatus[r.status] = r.n; });
+  const revWhere = conds.length ? where + " AND status = 'completed'" : "WHERE status = 'completed'";
+  const revenue = db.prepare(`SELECT COALESCE(SUM(total), 0) AS s FROM orders ${revWhere}`).get(...args).s;
+  const topWhere = conds.length ? 'WHERE ' + conds.map(c => c.replace('created_at', 'o.created_at')).join(' AND ') + " AND o.status = 'completed'" : "WHERE o.status = 'completed'";
+  const topProducts = db.prepare(`SELECT oi.product_name AS name, SUM(oi.quantity) AS sold, SUM(oi.unit_price * oi.quantity) AS revenue
+    FROM order_items oi JOIN orders o ON o.id = oi.order_id ${topWhere}
+    GROUP BY oi.product_id, oi.product_name ORDER BY sold DESC LIMIT 5`).all(...args);
+  return { ordersByStatus: byStatus, totalOrders: Object.values(byStatus).reduce((a, b) => a + b, 0), revenue, topProducts };
+});
+
+// Nhật ký kiểm toán (Audit Logs)
+api.get('/api/admin/audit-logs', requireAdmin, () =>
+  db.prepare('SELECT id, user_email AS userEmail, action, target, detail, created_at AS createdAt FROM audit_logs ORDER BY id DESC LIMIT 50').all()
+);
+
+// Quản lý danh mục
+function categoryErrors(name, excludeId = null) {
+  const n = String(name ?? '').trim();
+  if (!n) return { name: 'Vui lòng nhập tên danh mục.' };
+  if (n.length < 2 || n.length > 50) return { name: 'Tên danh mục phải từ 2 đến 50 ký tự.' };
+  // SQLite's built-in LOWER() only folds ASCII without the ICU extension.
+  // Compare normalized Unicode names in JavaScript so Vietnamese letters
+  // such as Đ/đ are treated as the same category name.
+  const normalized = n.toLocaleLowerCase('vi');
+  const dup = db.prepare(`SELECT id, name FROM categories ${excludeId ? 'WHERE id != ?' : ''}`)
+    .all(...(excludeId ? [excludeId] : []))
+    .some(row => row.name.toLocaleLowerCase('vi') === normalized);
+  if (dup) return { name: 'Danh mục này đã tồn tại.' };
+  return null;
+}
+
+api.get('/api/admin/categories', requireAdmin, () =>
+  db.prepare('SELECT c.id, c.name, COUNT(p.id) AS productCount FROM categories c LEFT JOIN products p ON p.category_id = c.id GROUP BY c.id ORDER BY c.id').all()
+);
+
+api.post('/api/admin/categories', requireAdmin, ctx => {
+  const errors = categoryErrors(ctx.body.name);
+  if (errors) throw new HttpError(400, 'Dữ liệu không hợp lệ.', errors);
+  const name = String(ctx.body.name).trim();
+  const r = db.prepare('INSERT INTO categories (name) VALUES (?)').run(name);
+  return [201, { id: Number(r.lastInsertRowid), name, productCount: 0 }];
+});
+
+api.put('/api/admin/categories/:id', requireAdmin, ctx => {
+  const id = Number(ctx.params.id);
+  const cur = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+  if (!cur) throw new HttpError(404, 'Không tìm thấy danh mục.');
+  const errors = categoryErrors(ctx.body.name, id);
+  if (errors) throw new HttpError(400, 'Dữ liệu không hợp lệ.', errors);
+  const name = String(ctx.body.name).trim();
+  db.prepare('UPDATE categories SET name = ? WHERE id = ?').run(name, id);
+  const count = db.prepare('SELECT COUNT(*) AS n FROM products WHERE category_id = ?').get(id).n;
+  return { id, name, productCount: count };
+});
+
+api.delete('/api/admin/categories/:id', requireAdmin, ctx => {
+  const id = Number(ctx.params.id);
+  if (!db.prepare('SELECT 1 FROM categories WHERE id = ?').get(id)) throw new HttpError(404, 'Không tìm thấy danh mục.');
+  const used = db.prepare('SELECT 1 FROM products WHERE category_id = ?').get(id);
+  if (used) throw new HttpError(400, 'Không thể xóa danh mục đang có sản phẩm.');
+  db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+  return { message: 'Đã xóa danh mục.' };
+});
+
+// Upload ảnh sản phẩm (base64 -> public/uploads/)
+const UPLOADS_DIR = path.join(__dirname, '..', '..', 'public', 'uploads');
+api.post('/api/admin/upload', requireAdmin, ctx => {
+  const dataUrl = String(ctx.body.data ?? '');
+  const m = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!m) throw new HttpError(400, 'Định dạng ảnh không hợp lệ (chỉ hỗ trợ PNG, JPG, WEBP, GIF).');
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 3 * 1024 * 1024) throw new HttpError(400, 'Ảnh quá lớn (tối đa 3MB).');
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  const filename = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(UPLOADS_DIR, filename), buf);
+  return [201, { url: `/uploads/${filename}` }];
+});
+
+// Quản lý Voucher / Khuyến mãi
+api.get('/api/admin/vouchers', requireAdmin, () => db.prepare('SELECT * FROM vouchers ORDER BY id DESC').all());
+
+api.post('/api/admin/vouchers', requireAdmin, ctx => {
+  const b = ctx.body;
+  const code = String(b.code || '').trim().toUpperCase();
+  const type = b.type === 'percent' ? 'percent' : 'fixed';
+  const value = Number(b.value), minOrder = Number(b.minOrder || 0), maxUses = Number(b.maxUses || 0);
+  const expiresAt = String(b.expiresAt || '').trim();
+  const errors = collect({
+    code: !code || code.length < 3 || code.length > 30 ? 'Mã voucher phải từ 3 đến 30 ký tự.' : (db.prepare('SELECT 1 FROM vouchers WHERE UPPER(code)=?').get(code) ? 'Mã voucher đã tồn tại.' : undefined),
+    value: !isInt(value) || value <= 0 || (type === 'percent' && value > 100) ? (type === 'percent' ? 'Phần trăm giảm phải từ 1 đến 100.' : 'Số tiền giảm phải lớn hơn 0.') : undefined,
+  });
+  if (errors) throw new HttpError(400, 'Dữ liệu không hợp lệ.', errors);
+  const r = db.prepare('INSERT INTO vouchers (code, type, value, min_order, max_uses, expires_at, is_active, created_at) VALUES (?,?,?,?,?,?,1,?)')
+    .run(code, type, value, Math.max(0, minOrder), Math.max(0, maxUses), expiresAt, new Date().toISOString());
+  return [201, db.prepare('SELECT * FROM vouchers WHERE id = ?').get(Number(r.lastInsertRowid))];
+});
+
+api.put('/api/admin/vouchers/:id/toggle', requireAdmin, ctx => {
+  const id = Number(ctx.params.id);
+  const v = db.prepare('SELECT * FROM vouchers WHERE id = ?').get(id);
+  if (!v) throw new HttpError(404, 'Không tìm thấy voucher.');
+  db.prepare('UPDATE vouchers SET is_active = ? WHERE id = ?').run(v.is_active ? 0 : 1, id);
+  return db.prepare('SELECT * FROM vouchers WHERE id = ?').get(id);
+});
+
+api.delete('/api/admin/vouchers/:id', requireAdmin, ctx => {
+  const id = Number(ctx.params.id);
+  if (!db.prepare('SELECT 1 FROM vouchers WHERE id = ?').get(id)) throw new HttpError(404, 'Không tìm thấy voucher.');
+  db.prepare('DELETE FROM vouchers WHERE id = ?').run(id);
+  return { message: 'Đã xóa voucher.' };
 });

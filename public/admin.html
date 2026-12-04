@@ -7,8 +7,10 @@
     <h1>Quản trị cửa hàng</h1>
     <div class="tabs">
       <button class="tab active" id="tabProducts" data-panel="panelProducts" type="button">Sản phẩm</button>
+      <button class="tab" id="tabCategories" data-panel="panelCategories" type="button">Danh mục</button>
       <button class="tab" id="tabOrders" data-panel="panelOrders" type="button">Đơn hàng</button>
       <button class="tab" id="tabUsers" data-panel="panelUsers" type="button">Người dùng</button>
+      <button class="tab" id="tabVouchers" data-panel="panelVouchers" type="button">Khuyến mãi</button>
       <button class="tab" id="tabStats" data-panel="panelStats" type="button">Thống kê</button>
     </div>
 
@@ -22,32 +24,85 @@
           <div class="field"><label for="pPrice">Giá (đ)</label><input id="pPrice" type="text" inputmode="numeric"><div class="error" id="pPriceError"></div></div>
           <div class="field"><label for="pStock">Tồn kho</label><input id="pStock" type="text" inputmode="numeric"><div class="error" id="pStockError"></div></div>
         </div>
-        <div class="row">
-          <div class="field" style="flex:3"><label for="pDescription">Mô tả</label><input id="pDescription" type="text"></div>
-          <div class="field"><label for="pImage">Biểu tượng</label><input id="pImage" type="text" placeholder="🐾"></div>
+        <div class="row" style="align-items:flex-start">
+          <div class="field" style="flex:2"><label for="pDescription">Mô tả</label><input id="pDescription" type="text"></div>
+          <div class="field" style="flex:1"><label for="pImage">Ảnh sản phẩm (URL hoặc tải lên)</label><input id="pImage" type="text" placeholder="/uploads/... hoặc URL ảnh"></div>
+          <div class="field" style="flex:1"><label for="pImageFile">Tải ảnh lên</label><input id="pImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="padding:7px 10px"><div class="hint" id="pImagePreview"></div></div>
         </div>
         <div class="alert" id="productError"></div><div class="success" id="productMessage"></div>
         <button class="btn" type="submit" id="saveProductButton">Lưu sản phẩm</button>
         <button class="btn btn-outline" type="button" id="cancelEditButton" style="display:none">Hủy sửa</button>
       </form>
       <h2>Danh sách sản phẩm</h2>
+      <div class="filters">
+        <div class="field grow"><label for="adminProductSearch">Tìm sản phẩm</label><input id="adminProductSearch" type="text" placeholder="Tên sản phẩm..."></div>
+        <div class="field"><label for="adminProductCatFilter">Danh mục</label><select id="adminProductCatFilter"><option value="">Tất cả</option></select></div>
+        <div class="field"><label for="adminProductStockFilter">Tồn kho</label><select id="adminProductStockFilter"><option value="">Tất cả</option><option value="low">Sắp hết (&lt; 5)</option><option value="out">Hết hàng (0)</option></select></div>
+      </div>
       <table><thead><tr><th>ID</th><th>Sản phẩm</th><th>Danh mục</th><th class="num">Giá</th><th class="num">Tồn kho</th><th>Trạng thái</th><th></th></tr></thead><tbody id="adminProductList"></tbody></table>
     </section>
 
+    <section class="panel" id="panelCategories">
+      <form class="card" id="categoryForm" novalidate style="max-width:560px">
+        <h2 style="margin-top:0" id="categoryFormTitle">Thêm danh mục</h2>
+        <input type="hidden" id="categoryId">
+        <div class="field"><label for="cName">Tên danh mục</label><input id="cName" type="text" placeholder="Ví dụ: Đồ chơi thú cưng"><div class="error" id="cNameError"></div></div>
+        <div class="alert" id="categoryError"></div><div class="success" id="categoryMessage"></div>
+        <button class="btn" type="submit" id="saveCategoryButton">Lưu danh mục</button>
+        <button class="btn btn-outline" type="button" id="cancelCatEditButton" style="display:none">Hủy sửa</button>
+      </form>
+      <h2>Danh sách danh mục</h2>
+      <table><thead><tr><th>ID</th><th>Tên danh mục</th><th class="num">Số sản phẩm</th><th></th></tr></thead><tbody id="adminCategoryList"></tbody></table>
+    </section>
+
     <section class="panel" id="panelOrders">
-      <div class="filters" style="max-width:340px"><div class="field"><label for="orderStatusFilter">Lọc theo trạng thái</label>
-        <select id="orderStatusFilter"><option value="">Tất cả</option><option value="pending">Chờ xác nhận</option><option value="confirmed">Đã xác nhận</option><option value="shipping">Đang giao</option><option value="completed">Hoàn thành</option><option value="cancelled">Đã hủy</option></select></div></div>
+      <div class="filters">
+        <div class="field grow"><label for="orderSearch">Tìm kiếm đơn hàng</label><input id="orderSearch" type="text" placeholder="Mã đơn, tên hoặc email khách..."></div>
+        <div class="field"><label for="orderStatusFilter">Lọc theo trạng thái</label>
+          <select id="orderStatusFilter"><option value="">Tất cả</option><option value="pending">Chờ xác nhận</option><option value="confirmed">Đã xác nhận</option><option value="shipping">Đang giao</option><option value="completed">Hoàn thành</option><option value="cancelled">Đã hủy</option></select></div>
+      </div>
       <div class="alert" id="adminOrderError"></div><div class="success" id="adminOrderMessage"></div>
+      <div class="card" id="adminOrderDetail" style="display:none;margin-bottom:18px"></div>
       <table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th class="num">Tổng tiền</th><th>Ngày đặt</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="adminOrderList"></tbody></table>
       <p class="empty" id="adminOrderEmpty" style="display:none">Không có đơn hàng</p>
     </section>
 
     <section class="panel" id="panelUsers">
+      <div class="filters">
+        <div class="field grow"><label for="userSearch">Tìm kiếm người dùng</label><input id="userSearch" type="text" placeholder="Họ tên hoặc email..."></div>
+        <div class="field"><label for="userStatusFilter">Trạng thái</label><select id="userStatusFilter"><option value="">Tất cả</option><option value="active">Hoạt động</option><option value="locked">Đã khóa</option></select></div>
+      </div>
       <div class="alert" id="userError"></div><div class="success" id="userMessage"></div>
+      <div class="card" id="userOrdersBox" style="display:none;margin-bottom:18px"></div>
       <table><thead><tr><th>ID</th><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead><tbody id="userList"></tbody></table>
     </section>
 
+    <section class="panel" id="panelVouchers">
+      <form class="card" id="voucherForm" novalidate>
+        <h2 style="margin-top:0">Tạo mã giảm giá</h2>
+        <div class="row">
+          <div class="field"><label for="vCode">Mã voucher</label><input id="vCode" type="text" placeholder="VD: PETCARE20"><div class="error" id="vCodeError"></div></div>
+          <div class="field"><label for="vType">Loại giảm</label><select id="vType"><option value="fixed">Số tiền cố định (đ)</option><option value="percent">Phần trăm (%)</option></select></div>
+          <div class="field"><label for="vValue">Giá trị giảm</label><input id="vValue" type="number" min="1"><div class="error" id="vValueError"></div></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="vMinOrder">Đơn tối thiểu (đ)</label><input id="vMinOrder" type="number" min="0" value="0"></div>
+          <div class="field"><label for="vMaxUses">Lượt dùng tối đa (0 = không giới hạn)</label><input id="vMaxUses" type="number" min="0" value="0"></div>
+          <div class="field"><label for="vExpiresAt">Hết hạn (tùy chọn)</label><input id="vExpiresAt" type="date"></div>
+        </div>
+        <div class="alert" id="voucherError"></div><div class="success" id="voucherMessage"></div>
+        <button class="btn" type="submit" id="saveVoucherButton">Tạo voucher</button>
+      </form>
+      <h2>Danh sách mã giảm giá</h2>
+      <table><thead><tr><th>Mã</th><th>Mức giảm</th><th class="num">Đơn tối thiểu</th><th class="num">Đã dùng / Tối đa</th><th>Hết hạn</th><th>Trạng thái</th><th></th></tr></thead><tbody id="adminVoucherList"></tbody></table>
+    </section>
+
     <section class="panel" id="panelStats">
+      <div class="filters">
+        <div class="field"><label for="statFrom">Từ ngày</label><input id="statFrom" type="date"></div>
+        <div class="field"><label for="statTo">Đến ngày</label><input id="statTo" type="date"></div>
+        <button class="btn btn-sm" id="filterStatsBtn" type="button">Lọc thống kê</button>
+      </div>
       <div class="stats">
         <div class="stat"><b id="statTotalOrders">0</b><span>Tổng số đơn</span></div>
         <div class="stat"><b id="statRevenue">0đ</b><span>Doanh thu (đơn hoàn thành)</span></div>
@@ -57,6 +112,10 @@
         <div class="stat"><b id="stat-completed">0</b><span>Hoàn thành</span></div>
         <div class="stat"><b id="stat-cancelled">0</b><span>Đã hủy</span></div>
       </div>
+      <h2>Top sản phẩm bán chạy</h2>
+      <table><thead><tr><th>Sản phẩm</th><th class="num">Đã bán</th><th class="num">Doanh thu</th></tr></thead><tbody id="topProductsList"></tbody></table>
+      <h2>Nhật ký thao tác (Audit Log)</h2>
+      <table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead><tbody id="auditLogList"></tbody></table>
     </section>
   </div>
 </main>
@@ -70,30 +129,87 @@
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
     document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === t.dataset.panel));
-    if (t.id === 'tabOrders') loadOrders(); if (t.id === 'tabUsers') loadUsers(); if (t.id === 'tabStats') loadStats(); if (t.id === 'tabProducts') loadProducts();
+    if (t.id === 'tabOrders') loadOrders(); if (t.id === 'tabUsers') loadUsers(); if (t.id === 'tabVouchers') loadVouchers(); if (t.id === 'tabStats') loadStats(); if (t.id === 'tabProducts') loadProducts(); if (t.id === 'tabCategories') loadCategories();
   }));
 
   // ---- Sản phẩm
   const PF = ['pName', 'pCategory', 'pPrice', 'pStock'];
   const MAP = { name: 'pName', categoryId: 'pCategory', price: 'pPrice', stock: 'pStock' };
   let products = [];
-  const cats = await call('GET', '/api/categories');
-  (cats.data || []).forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; $('pCategory').appendChild(o); });
-  function resetForm() { $('productForm').reset(); $('productId').value = ''; $('productFormTitle').textContent = 'Thêm sản phẩm'; $('cancelEditButton').style.display = 'none'; setErrors(PF, {}); setMsg('productError', ''); }
+  function renderImg(img, size = 36) {
+    if (img && (img.startsWith('/') || img.startsWith('http'))) return `<img src="${esc(img)}" alt="" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:8px;vertical-align:middle">`;
+    return esc(img || '🐾');
+  }
+  function updatePreview(val) {
+    $('pImagePreview').innerHTML = val && (val.startsWith('/') || val.startsWith('http')) ? `<img src="${esc(val)}" alt="Xem trước" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-top:6px">` : '';
+  }
+  async function refreshCategorySelect() {
+    const curVal = $('pCategory').value, curFilter = $('adminProductCatFilter').value;
+    $('pCategory').innerHTML = '<option value="">-- Chọn --</option>';
+    $('adminProductCatFilter').innerHTML = '<option value="">Tất cả</option>';
+    const cats = await call('GET', '/api/categories');
+    (cats.data || []).forEach(c => {
+      const o1 = document.createElement('option'); o1.value = c.id; o1.textContent = c.name; $('pCategory').appendChild(o1);
+      const o2 = document.createElement('option'); o2.value = c.id; o2.textContent = c.name; $('adminProductCatFilter').appendChild(o2);
+    });
+    if (curVal) $('pCategory').value = curVal;
+    if (curFilter) $('adminProductCatFilter').value = curFilter;
+  }
+  await refreshCategorySelect();
+  $('pImage').addEventListener('input', () => updatePreview($('pImage').value.trim()));
+  $('pImageFile').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    setMsg('productError', '');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const r = await call('POST', '/api/admin/upload', { data: reader.result });
+      if (r.status === 201) { $('pImage').value = r.data.url; updatePreview(r.data.url); }
+      else setMsg('productError', r.data.error || 'Tải ảnh thất bại.');
+    };
+    reader.readAsDataURL(file);
+  });
+  function resetForm() { $('productForm').reset(); $('productId').value = ''; $('productFormTitle').textContent = 'Thêm sản phẩm'; $('cancelEditButton').style.display = 'none'; updatePreview(''); setErrors(PF, {}); setMsg('productError', ''); }
+  function renderProductsTable() {
+    const kw = $('adminProductSearch').value.trim().toLowerCase();
+    const catId = $('adminProductCatFilter').value;
+    const stockF = $('adminProductStockFilter').value;
+    const list = products.filter(p => {
+      if (kw && !p.name.toLowerCase().includes(kw)) return false;
+      if (catId && String(p.categoryId) !== catId) return false;
+      if (stockF === 'low' && p.stock >= 5) return false;
+      if (stockF === 'out' && p.stock !== 0) return false;
+      return true;
+    });
+    $('adminProductList').innerHTML = list.map(p => {
+      const stockBadge = p.stock === 0 ? ' <span class="status st-cancelled">Hết hàng</span>' : (p.stock < 5 ? ' <span class="status st-pending">Sắp hết</span>' : '');
+      return `<tr data-id="${p.id}"><td>${p.id}</td><td><b class="p-name">${renderImg(p.image)} ${esc(p.name)}</b></td><td>${esc(p.category)}</td>
+        <td class="num">${money(p.price)}</td><td class="num p-stock">${p.stock}${stockBadge}</td><td>${p.isActive ? '<span class="status st-active">Đang bán</span>' : '<span class="status st-locked">Đã ẩn</span>'}</td>
+        <td><div class="actions"><button class="btn btn-outline btn-sm edit-product" data-id="${p.id}" type="button">Sửa</button>
+        <button class="btn btn-outline btn-sm toggle-product" data-id="${p.id}" type="button">${p.isActive ? 'Ẩn' : 'Hiện'}</button>
+        <button class="btn btn-danger btn-sm delete-product" data-id="${p.id}" type="button">Xóa</button></div></td></tr>`;
+    }).join('');
+  }
   async function loadProducts() {
     const r = await call('GET', '/api/admin/products'); products = r.data || [];
-    $('adminProductList').innerHTML = products.map(p => `<tr data-id="${p.id}"><td>${p.id}</td><td><b class="p-name">${esc(p.image)} ${esc(p.name)}</b></td><td>${esc(p.category)}</td>
-      <td class="num">${money(p.price)}</td><td class="num p-stock">${p.stock}</td><td>${p.isActive ? '<span class="status st-active">Đang bán</span>' : '<span class="status st-locked">Đã ẩn</span>'}</td>
-      <td><div class="actions"><button class="btn btn-outline btn-sm edit-product" data-id="${p.id}" type="button">Sửa</button>
-      <button class="btn btn-danger btn-sm delete-product" data-id="${p.id}" type="button">Xóa</button></div></td></tr>`).join('');
+    renderProductsTable();
   }
+  $('adminProductSearch').addEventListener('input', renderProductsTable);
+  $('adminProductCatFilter').addEventListener('change', renderProductsTable);
+  $('adminProductStockFilter').addEventListener('change', renderProductsTable);
   $('adminProductList').addEventListener('click', async e => {
     const id = Number(e.target.dataset.id); if (!id) return;
     if (e.target.classList.contains('edit-product')) {
       const p = products.find(x => x.id === id);
-      $('productId').value = p.id; $('pName').value = p.name; $('pCategory').value = p.categoryId; $('pPrice').value = p.price; $('pStock').value = p.stock; $('pDescription').value = p.description; $('pImage').value = p.image;
+      $('productId').value = p.id; $('pName').value = p.name; $('pCategory').value = p.categoryId; $('pPrice').value = p.price; $('pStock').value = p.stock; $('pDescription').value = p.description; $('pImage').value = p.image; updatePreview(p.image);
       $('productFormTitle').textContent = 'Sửa sản phẩm #' + p.id; $('cancelEditButton').style.display = 'inline-block'; setErrors(PF, {}); setMsg('productError', ''); setMsg('productMessage', '');
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (e.target.classList.contains('toggle-product')) {
+      setMsg('productError', ''); setMsg('productMessage', '');
+      const r = await call('PUT', '/api/admin/products/' + id + '/toggle');
+      if (r.status === 200) { setMsg('productMessage', r.data.isActive ? 'Đã hiện sản phẩm.' : 'Đã ẩn sản phẩm.'); await loadProducts(); }
+      else setMsg('productError', r.data.error);
+      return;
     }
     if (e.target.classList.contains('delete-product')) {
       if (e.target.dataset.armed !== '1') { e.target.dataset.armed = '1'; e.target.textContent = 'Bấm lại để xóa'; return; } // xác nhận hai bước, không dùng hộp thoại
@@ -113,20 +229,78 @@
     else setMsg('productError', r.data.error);
   });
 
+  // ---- Danh mục
+  let categories = [];
+  function resetCatForm() { $('categoryForm').reset(); $('categoryId').value = ''; $('categoryFormTitle').textContent = 'Thêm danh mục'; $('cancelCatEditButton').style.display = 'none'; setErrors(['cName'], {}); setMsg('categoryError', ''); }
+  async function loadCategories() {
+    const r = await call('GET', '/api/admin/categories'); categories = r.data || [];
+    $('adminCategoryList').innerHTML = categories.map(c => `<tr data-id="${c.id}"><td>${c.id}</td><td><b>${esc(c.name)}</b></td><td class="num">${c.productCount}</td>
+      <td><div class="actions"><button class="btn btn-outline btn-sm edit-category" data-id="${c.id}" type="button">Sửa</button>
+      <button class="btn btn-danger btn-sm delete-category" data-id="${c.id}" type="button">Xóa</button></div></td></tr>`).join('');
+  }
+  $('adminCategoryList').addEventListener('click', async e => {
+    const id = Number(e.target.dataset.id); if (!id) return;
+    if (e.target.classList.contains('edit-category')) {
+      const c = categories.find(x => x.id === id);
+      $('categoryId').value = c.id; $('cName').value = c.name;
+      $('categoryFormTitle').textContent = 'Sửa danh mục #' + c.id; $('cancelCatEditButton').style.display = 'inline-block';
+      setErrors(['cName'], {}); setMsg('categoryError', ''); setMsg('categoryMessage', '');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (e.target.classList.contains('delete-category')) {
+      if (e.target.dataset.armed !== '1') { e.target.dataset.armed = '1'; e.target.textContent = 'Bấm lại để xóa'; return; }
+      setMsg('categoryError', ''); setMsg('categoryMessage', '');
+      const r = await call('DELETE', '/api/admin/categories/' + id);
+      if (r.status === 200) { setMsg('categoryMessage', r.data.message); await loadCategories(); await refreshCategorySelect(); }
+      else setMsg('categoryError', r.data.error);
+    }
+  });
+  $('cancelCatEditButton').addEventListener('click', () => { resetCatForm(); setMsg('categoryMessage', ''); });
+  $('categoryForm').addEventListener('submit', async e => {
+    e.preventDefault(); setErrors(['cName'], {}); setMsg('categoryError', ''); setMsg('categoryMessage', '');
+    const id = $('categoryId').value;
+    const r = await call(id ? 'PUT' : 'POST', '/api/admin/categories' + (id ? '/' + id : ''), { name: $('cName').value });
+    if (r.status === 200 || r.status === 201) { resetCatForm(); setMsg('categoryMessage', id ? 'Đã cập nhật danh mục.' : 'Đã thêm danh mục.'); await loadCategories(); await refreshCategorySelect(); }
+    else if (r.data.errors && r.data.errors.name) setErrors(['cName'], { cName: r.data.errors.name });
+    else setMsg('categoryError', r.data.error);
+  });
+
   // ---- Đơn hàng
   const NEXT = { pending: [['confirmed', 'Xác nhận'], ['cancelled', 'Hủy đơn']], confirmed: [['shipping', 'Giao hàng'], ['cancelled', 'Hủy đơn']], shipping: [['completed', 'Hoàn thành']], completed: [], cancelled: [] };
   async function loadOrders() {
-    const st = $('orderStatusFilter').value;
-    const r = await call('GET', '/api/admin/orders' + (st ? '?status=' + st : ''));
+    const st = $('orderStatusFilter').value, q = $('orderSearch').value.trim();
+    const params = new URLSearchParams();
+    if (st) params.set('status', st);
+    if (q) params.set('q', q);
+    const qs = params.toString();
+    const r = await call('GET', '/api/admin/orders' + (qs ? '?' + qs : ''));
     if (r.status !== 200) { setMsg('adminOrderError', r.data.error); return; }
     setMsg('adminOrderError', '');
     $('adminOrderEmpty').style.display = r.data.length ? 'none' : 'block';
     $('adminOrderList').innerHTML = r.data.map(o => `<tr data-id="${o.id}"><td><b class="order-code">${o.code}</b></td><td>${esc(o.customerName)}<br><small>${esc(o.customerEmail)}</small></td>
       <td class="num">${money(o.total)}</td><td>${dateText(o.createdAt)}</td><td class="order-status">${statusBadge(o.status)}</td>
-      <td><div class="actions">${NEXT[o.status].map(([s, l]) => `<button class="btn ${s === 'cancelled' ? 'btn-danger' : ''} btn-sm status-btn" data-id="${o.id}" data-status="${s}" type="button">${l}</button>`).join('')}</div></td></tr>`).join('');
+      <td><div class="actions"><button class="btn btn-outline btn-sm view-order" data-id="${o.id}" type="button">Chi tiết</button>${NEXT[o.status].map(([s, l]) => `<button class="btn ${s === 'cancelled' ? 'btn-danger' : ''} btn-sm status-btn" data-id="${o.id}" data-status="${s}" type="button">${l}</button>`).join('')}</div></td></tr>`).join('');
   }
   $('orderStatusFilter').addEventListener('change', loadOrders);
+  $('orderSearch').addEventListener('input', loadOrders);
   $('adminOrderList').addEventListener('click', async e => {
+    if (e.target.classList.contains('view-order')) {
+      const r = await call('GET', '/api/admin/orders/' + e.target.dataset.id);
+      if (r.status !== 200) { setMsg('adminOrderError', r.data.error); return; }
+      const o = r.data, box = $('adminOrderDetail');
+      box.style.display = 'block';
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Chi tiết đơn ${esc(o.code)}</h2><button class="btn btn-outline btn-sm" id="closeOrderDetail" type="button">Đóng</button></div>
+        <p><b>Người nhận:</b> ${esc(o.receiverName)} — <b>SĐT:</b> ${esc(o.receiverPhone)}</p>
+        <p><b>Địa chỉ:</b> ${esc(o.shippingAddress)}</p>
+        ${o.note ? `<p><b>Ghi chú:</b> ${esc(o.note)}</p>` : ''}
+        <p style="margin:8px 0"><b>Trạng thái:</b> ${statusBadge(o.status)} — <b>Ngày đặt:</b> ${dateText(o.createdAt)}</p>
+        <table style="margin-top:10px"><thead><tr><th>Sản phẩm</th><th class="num">Đơn giá</th><th class="num">SL</th><th class="num">Thành tiền</th></tr></thead>
+        <tbody>${(o.items || []).map(it => `<tr><td>${esc(it.productName)}</td><td class="num">${money(it.price)}</td><td class="num">${it.quantity}</td><td class="num">${money(it.price * it.quantity)}</td></tr>`).join('')}</tbody></table>
+        <div class="cart-total"><span>Tổng cộng</span><span>${money(o.total)}</span></div>`;
+      $('closeOrderDetail').addEventListener('click', () => { box.style.display = 'none'; });
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
     if (!e.target.classList.contains('status-btn')) return;
     setMsg('adminOrderError', ''); setMsg('adminOrderMessage', '');
     const r = await call('PUT', `/api/admin/orders/${e.target.dataset.id}/status`, { status: e.target.dataset.status });
@@ -135,13 +309,35 @@
   });
 
   // ---- Người dùng
-  async function loadUsers() {
-    const r = await call('GET', '/api/admin/users');
-    $('userList').innerHTML = (r.data || []).map(u => `<tr data-id="${u.id}"><td>${u.id}</td><td>${esc(u.fullname)}</td><td class="u-email">${esc(u.email)}</td><td>${u.role === 'admin' ? 'Quản trị' : 'Khách hàng'}</td>
+  let users = [];
+  function renderUsersTable() {
+    const kw = $('userSearch').value.trim().toLowerCase(), st = $('userStatusFilter').value;
+    const list = users.filter(u => {
+      if (kw && !u.fullname.toLowerCase().includes(kw) && !u.email.toLowerCase().includes(kw)) return false;
+      if (st && u.status !== st) return false;
+      return true;
+    });
+    $('userList').innerHTML = list.map(u => `<tr data-id="${u.id}"><td>${u.id}</td><td>${esc(u.fullname)}</td><td class="u-email">${esc(u.email)}</td><td>${u.role === 'admin' ? 'Quản trị' : 'Khách hàng'}</td>
       <td class="u-status"><span class="status st-${u.status}">${u.status === 'active' ? 'Hoạt động' : 'Đã khóa'}</span><br><small>${u.emailVerified ? 'Email đã xác minh' : 'Chưa xác minh email'}</small></td>
-      <td>${u.id === me.id ? '' : `<button class="btn btn-sm toggle-lock ${u.status === 'active' ? 'btn-danger' : ''}" data-id="${u.id}" data-status="${u.status === 'active' ? 'locked' : 'active'}" type="button">${u.status === 'active' ? 'Khóa' : 'Mở khóa'}</button>`}</td></tr>`).join('');
+      <td><div class="actions">${u.role === 'admin' ? '' : `<button class="btn btn-outline btn-sm user-orders" data-id="${u.id}" type="button">Lịch sử đơn</button>`}${u.id === me.id ? '' : `<button class="btn btn-sm toggle-lock ${u.status === 'active' ? 'btn-danger' : ''}" data-id="${u.id}" data-status="${u.status === 'active' ? 'locked' : 'active'}" type="button">${u.status === 'active' ? 'Khóa' : 'Mở khóa'}</button>`}</div></td></tr>`).join('');
   }
+  async function loadUsers() {
+    const r = await call('GET', '/api/admin/users'); users = r.data || [];
+    renderUsersTable();
+  }
+  $('userSearch').addEventListener('input', renderUsersTable);
+  $('userStatusFilter').addEventListener('change', renderUsersTable);
   $('userList').addEventListener('click', async e => {
+    if (e.target.classList.contains('user-orders')) {
+      const r = await call('GET', `/api/admin/users/${e.target.dataset.id}/orders`);
+      if (r.status !== 200) { setMsg('userError', r.data.error); return; }
+      const box = $('userOrdersBox'), { user, orders } = r.data;
+      box.style.display = 'block';
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Lịch sử đơn: ${esc(user.fullname)} (${esc(user.email)})</h2><button class="btn btn-outline btn-sm" id="closeUserOrders" type="button">Đóng</button></div>
+        ${orders.length ? `<table><thead><tr><th>Mã đơn</th><th class="num">Tổng tiền</th><th>Ngày đặt</th><th>Trạng thái</th></tr></thead><tbody>${orders.map(o => `<tr><td><b>${esc(o.code)}</b></td><td class="num">${money(o.total)}</td><td>${dateText(o.createdAt)}</td><td>${statusBadge(o.status)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Khách hàng này chưa có đơn hàng nào.</p>'}`;
+      $('closeUserOrders').addEventListener('click', () => { box.style.display = 'none'; });
+      return;
+    }
     if (!e.target.classList.contains('toggle-lock')) return;
     setMsg('userError', ''); setMsg('userMessage', '');
     const r = await call('PUT', `/api/admin/users/${e.target.dataset.id}/status`, { status: e.target.dataset.status });
@@ -149,12 +345,65 @@
     await loadUsers();
   });
 
-  // ---- Thống kê
-  async function loadStats() {
-    const r = await call('GET', '/api/admin/stats'); if (r.status !== 200) return;
-    $('statTotalOrders').textContent = r.data.totalOrders; $('statRevenue').textContent = money(r.data.revenue);
-    Object.keys(STATUS).forEach(s => { $('stat-' + s).textContent = r.data.ordersByStatus[s]; });
+  // ---- Khuyến mãi (Voucher)
+  async function loadVouchers() {
+    const r = await call('GET', '/api/admin/vouchers');
+    $('adminVoucherList').innerHTML = (r.data || []).map(v => `<tr>
+      <td><b>${esc(v.code)}</b></td>
+      <td>${v.type === 'percent' ? v.value + '%' : money(v.value)}</td>
+      <td class="num">${money(v.min_order)}</td>
+      <td class="num">${v.used_count} / ${v.max_uses || '∞'}</td>
+      <td>${v.expires_at ? esc(v.expires_at) : 'Không giới hạn'}</td>
+      <td>${v.is_active ? '<span class="status st-active">Đang bật</span>' : '<span class="status st-locked">Đã tắt</span>'}</td>
+      <td><div class="actions">
+        <button class="btn btn-outline btn-sm toggle-voucher" data-id="${v.id}" type="button">${v.is_active ? 'Tắt' : 'Bật'}</button>
+        <button class="btn btn-danger btn-sm delete-voucher" data-id="${v.id}" type="button">Xóa</button>
+      </div></td>
+    </tr>`).join('');
   }
+  $('voucherForm').addEventListener('submit', async e => {
+    e.preventDefault(); setErrors(['vCode', 'vValue'], {}); setMsg('voucherError', ''); setMsg('voucherMessage', '');
+    const r = await call('POST', '/api/admin/vouchers', {
+      code: $('vCode').value, type: $('vType').value, value: $('vValue').value,
+      minOrder: $('vMinOrder').value, maxUses: $('vMaxUses').value, expiresAt: $('vExpiresAt').value
+    });
+    if (r.status === 201) { $('voucherForm').reset(); setMsg('voucherMessage', 'Đã tạo voucher ' + r.data.code); await loadVouchers(); }
+    else if (r.data.errors) setErrors(['vCode', 'vValue'], { vCode: r.data.errors.code, vValue: r.data.errors.value });
+    else setMsg('voucherError', r.data.error);
+  });
+  $('adminVoucherList').addEventListener('click', async e => {
+    const id = Number(e.target.dataset.id); if (!id) return;
+    if (e.target.classList.contains('toggle-voucher')) { await call('PUT', `/api/admin/vouchers/${id}/toggle`); await loadVouchers(); }
+    if (e.target.classList.contains('delete-voucher')) {
+      if (e.target.dataset.armed !== '1') { e.target.dataset.armed = '1'; e.target.textContent = 'Bấm lại để xóa'; return; }
+      await call('DELETE', `/api/admin/vouchers/${id}`); await loadVouchers();
+    }
+  });
+
+  // ---- Thống kê & Audit Log
+  async function loadStats() {
+    const params = new URLSearchParams();
+    if ($('statFrom').value) params.set('from', $('statFrom').value);
+    if ($('statTo').value) params.set('to', $('statTo').value);
+    const qs = params.toString();
+    const [r, logs] = await Promise.all([
+      call('GET', '/api/admin/stats' + (qs ? '?' + qs : '')),
+      call('GET', '/api/admin/audit-logs')
+    ]);
+    if (r.status === 200) {
+      $('statTotalOrders').textContent = r.data.totalOrders; $('statRevenue').textContent = money(r.data.revenue);
+      Object.keys(STATUS).forEach(s => { $('stat-' + s).textContent = r.data.ordersByStatus[s]; });
+      $('topProductsList').innerHTML = (r.data.topProducts || []).length
+        ? r.data.topProducts.map(p => `<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.sold}</td><td class="num">${money(p.revenue)}</td></tr>`).join('')
+        : '<tr><td colspan="3" class="empty">Chưa có dữ liệu</td></tr>';
+    }
+    if (logs.status === 200) {
+      $('auditLogList').innerHTML = (logs.data || []).length
+        ? logs.data.map(l => `<tr><td>${dateText(l.createdAt)}</td><td>${esc(l.userEmail)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.target)}</td><td>${esc(l.detail)}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="empty">Chưa có nhật ký</td></tr>';
+    }
+  }
+  $('filterStatsBtn').addEventListener('click', loadStats);
   loadProducts();
 })();
 </script></body></html>

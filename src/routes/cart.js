@@ -15,10 +15,15 @@ function checkQuantity(q) {
   return Number(q);
 }
 
+function checkCustomer(ctx) {
+  if (ctx.user && ctx.user.role === 'admin') throw new HttpError(403, 'Tài khoản quản trị không thể thực hiện chức năng mua hàng.');
+}
+
 api.get('/api/cart', requireAuth, ctx => readCart(ctx.user.id));
 
 // FR12 – Thêm vào giỏ (cộng dồn nếu đã có, không vượt tồn kho)
 api.post('/api/cart', requireAuth, ctx => {
+  checkCustomer(ctx);
   const qty = checkQuantity(ctx.body.quantity ?? 1);
   const p = db.prepare('SELECT * FROM products WHERE id = ? AND is_active = 1').get(Number(ctx.body.productId));
   if (!p) throw new HttpError(404, 'Không tìm thấy sản phẩm.');

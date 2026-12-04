@@ -58,6 +58,27 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_method TEXT NOT NULL CHECK (payment_method IN ('cod','bank')),
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS vouchers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL CHECK (type IN ('fixed','percent')),
+  value INTEGER NOT NULL CHECK (value > 0),
+  min_order INTEGER NOT NULL DEFAULT 0,
+  max_uses INTEGER NOT NULL DEFAULT 0,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL DEFAULT '',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER,
+  user_email TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS order_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   order_id INTEGER NOT NULL REFERENCES orders(id),
@@ -132,7 +153,7 @@ function seed() {
 // Xóa sạch dữ liệu và nạp lại dữ liệu mẫu (dùng cho kiểm thử và lần chạy đầu).
 function reset() {
   tx(() => {
-    ['order_items', 'orders', 'cart_items', 'email_verification_tokens', 'products', 'categories', 'users'].forEach(t => db.exec(`DELETE FROM ${t}`));
+    ['order_items', 'orders', 'cart_items', 'email_verification_tokens', 'products', 'categories', 'users', 'vouchers', 'audit_logs'].forEach(t => db.exec(`DELETE FROM ${t}`));
     db.exec("DELETE FROM sqlite_sequence");
     seed();
   });
