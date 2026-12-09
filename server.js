@@ -20,6 +20,8 @@ require('./src/routes/admin');
 require('./src/routes/test');
 
 const PORT = Number(process.env.PORT || 3000);
+// HOST để trống: lắng nghe mọi giao diện mạng (mặc định của Node). Máy chủ kiểm thử đặt 127.0.0.1.
+const HOST = process.env.HOST || undefined;
 const PUBLIC = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.svg': 'image/svg+xml' };
 
@@ -74,4 +76,4 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith('/api/')) handleApi(req, res, url);
   else serveStatic(req, res, url);
 });
-server.listen(PORT, () => console.log(`PetCare đang chạy tại http://localhost:${PORT}`));
+server.listen(PORT, HOST, () => console.log(`PetCare đang chạy tại http://${HOST || 'localhost'}:${PORT}`));

@@ -400,7 +400,11 @@
       resetVoucherForm();
       setMsg('voucherMessage', (id ? 'Đã cập nhật voucher ' : 'Đã tạo voucher ') + r.data.code);
       await loadVouchers();
-    } else if (r.data.errors) setErrors(['vCode', 'vValue'], { vCode: r.data.errors.code, vValue: r.data.errors.value });
+    } else if (r.data.errors) {
+      const er = r.data.errors;
+      setErrors(['vCode', 'vValue'], { vCode: er.code, vValue: er.value });
+      setMsg('voucherError', [er.minOrder, er.maxUses, er.expiresAt].filter(Boolean).join(' '));
+    }
     else setMsg('voucherError', r.data.error);
   });
   $('adminVoucherList').addEventListener('click', async e => {

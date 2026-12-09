@@ -1,10 +1,18 @@
 // Băm mật khẩu (scrypt) và token đăng nhập (HS256) bằng module crypto có sẵn.
 const crypto = require('crypto');
 
-if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-  throw new Error('JWT_SECRET environment variable is required in production');
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const DEV_SECRET = 'petcare-dev-secret-doi-khi-trien-khai';
+// Các chuỗi mẫu đã công khai trong repo, không được dùng khi triển khai thật.
+const PLACEHOLDER_SECRETS = new Set([DEV_SECRET, 'thay-doi-chuoi-bi-mat-nay-khi-trien-khai', 'secret', 'changeme', 'your-secret']);
+
+if (IS_PRODUCTION) {
+  const s = process.env.JWT_SECRET || '';
+  if (!s) throw new Error('Thiếu biến môi trường JWT_SECRET khi chạy production.');
+  if (PLACEHOLDER_SECRETS.has(s.trim().toLowerCase()) || s.length < 32)
+    throw new Error('JWT_SECRET đang là giá trị mẫu hoặc quá ngắn (cần ≥ 32 ký tự ngẫu nhiên). Tạo bằng: node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'base64url\'))"');
 }
-const SECRET = process.env.JWT_SECRET || 'petcare-dev-secret-doi-khi-trien-khai';
+const SECRET = process.env.JWT_SECRET || DEV_SECRET;
 const TOKEN_TTL_SECONDS = 2 * 60 * 60; // 2 giờ
 
 function hashPassword(pw) {

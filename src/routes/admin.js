@@ -109,6 +109,10 @@ api.put('/api/admin/orders/:id/payment', requireAdmin, ctx => {
   if (o.status === 'cancelled') throw new HttpError(400, 'Không thể cập nhật thanh toán cho đơn đã hủy.');
   const next = ctx.body.paymentStatus;
   if (!['paid', 'unpaid'].includes(next)) throw new HttpError(400, 'Trạng thái thanh toán không hợp lệ.');
+  const current = o.payment_status || 'unpaid';
+  // Đơn hoàn thành luôn được coi là đã thanh toán: không cho chuyển ngược về "Chưa thanh toán".
+  if (o.status === 'completed' && next !== 'paid') throw new HttpError(400, 'Đơn đã hoàn thành luôn ở trạng thái đã thanh toán, không thể chuyển về chưa thanh toán.');
+  if (current === next) throw new HttpError(400, `Đơn hàng đã ở trạng thái "${PAYMENT_STATUS_TEXT[next]}".`);
   db.prepare('UPDATE orders SET payment_status = ? WHERE id = ?').run(next, o.id);
   logAudit(ctx, 'Cập nhật thanh toán', o.code, `${PAYMENT_STATUS_TEXT[o.payment_status || 'unpaid']} -> ${PAYMENT_STATUS_TEXT[next]}`);
   return formatOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(o.id), true);
@@ -232,17 +236,30 @@ api.post('/api/admin/upload', requireAdmin, ctx => {
 });
 
 // Quản lý Voucher / Khuyến mãi
+// Ngày hết hạn dạng YYYY-MM-DD và phải là ngày có thật (chặn 2026-02-30, chuỗi rác -> Invalid Date).
+function isValidDateOnly(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return !Number.isNaN(d.getTime()) && d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+// Ô để trống được hiểu là 0; còn lại phải là số nguyên không âm hữu hạn.
+const nonNegInt = v => (v === undefined || v === null || String(v).trim() === '') ? 0 : (isInt(v) && Number(v) >= 0 && Number.isSafeInteger(Number(v)) ? Number(v) : NaN);
+
 function parseVoucher(b, excludeId) {
   const code = String(b.code || '').trim().toUpperCase();
   const type = b.type === 'percent' ? 'percent' : 'fixed';
-  const value = Number(b.value), minOrder = Math.max(0, Number(b.minOrder || 0)), maxUses = Math.max(0, Number(b.maxUses || 0));
+  const value = Number(b.value), minOrder = nonNegInt(b.minOrder), maxUses = nonNegInt(b.maxUses);
   const expiresAt = String(b.expiresAt || '').trim();
   const dup = excludeId
     ? db.prepare('SELECT 1 FROM vouchers WHERE UPPER(code)=? AND id<>?').get(code, excludeId)
     : db.prepare('SELECT 1 FROM vouchers WHERE UPPER(code)=?').get(code);
   const errors = collect({
-    code: !code || code.length < 3 || code.length > 30 ? 'Mã voucher phải từ 3 đến 30 ký tự.' : (dup ? 'Mã voucher đã tồn tại.' : undefined),
-    value: !isInt(value) || value <= 0 || (type === 'percent' && value > 100) ? (type === 'percent' ? 'Phần trăm giảm phải từ 1 đến 100.' : 'Số tiền giảm phải lớn hơn 0.') : undefined,
+    code: !code || code.length < 3 || code.length > 30 ? 'Mã voucher phải từ 3 đến 30 ký tự.' : (!/^[A-Z0-9_-]+$/.test(code) ? 'Mã voucher chỉ gồm chữ không dấu, số, dấu gạch ngang hoặc gạch dưới.' : (dup ? 'Mã voucher đã tồn tại.' : undefined)),
+    value: !isInt(b.value) || value <= 0 || !Number.isSafeInteger(value) || (type === 'percent' && value > 100) ? (type === 'percent' ? 'Phần trăm giảm phải từ 1 đến 100.' : 'Số tiền giảm phải lớn hơn 0.') : undefined,
+    minOrder: Number.isNaN(minOrder) ? 'Đơn tối thiểu phải là số nguyên không âm.' : undefined,
+    maxUses: Number.isNaN(maxUses) ? 'Lượt dùng tối đa phải là số nguyên không âm (0 = không giới hạn).' : undefined,
+    expiresAt: expiresAt && !isValidDateOnly(expiresAt) ? 'Ngày hết hạn không hợp lệ (định dạng YYYY-MM-DD).' : undefined,
   });
   if (errors) throw new HttpError(400, 'Dữ liệu không hợp lệ.', errors);
   return { code, type, value, minOrder, maxUses, expiresAt };

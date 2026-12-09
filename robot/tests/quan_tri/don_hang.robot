@@ -27,7 +27,9 @@ Documentation     Kiểm thử trạng thái, bộ lọc đơn và thống kê q
     Click Button    id:tabOrders
     Wait Until Element Is Visible    css:button.status-btn[data-status="confirmed"]
     Click Button    css:button.status-btn[data-status="confirmed"]
+    Wait Until Element Is Visible    css:button.status-btn[data-status="shipping"]
     Click Button    css:button.status-btn[data-status="shipping"]
+    Wait Until Element Is Visible    css:button.status-btn[data-status="completed"]
     Click Button    css:button.status-btn[data-status="completed"]
     Wait Until Element Contains    id:adminOrderMessage    Đơn ${maDon}: Hoàn thành.
     Click Button    id:tabStats
