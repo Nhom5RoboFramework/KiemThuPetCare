@@ -1,10 +1,13 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-const require = createRequire('D:/PetCare/petcare/outputs/testcases_petcare/entry.cjs');
+// Đường dẫn tương đối theo vị trí file script để chạy được trên mọi máy.
+const outDir = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(path.join(outDir, 'entry.cjs'));
 const { FileBlob, SpreadsheetFile } = require('@oai/artifact-tool');
-const source = 'D:/PetCare/petcare/outputs/testcases_petcare/testcase_petcare.xlsx';
-const outDir = 'D:/PetCare/petcare/outputs/testcases_petcare';
+const source = path.join(outDir, 'testcase_petcare.xlsx');
 
 const owners = {
   account: 'Nguyễn Thành Đạt',

@@ -28,7 +28,7 @@ node server.js
 
 Thay giá trị mẫu bằng thông tin SMTP của nhà cung cấp email; không đưa mật khẩu SMTP lên GitHub. Trong môi trường `production`, PetCare không gửi email và không tạo tài khoản mới nếu chưa cấu hình SMTP.
 
-Biến môi trường (tự nạp từ tệp `.env` nếu có khi chạy `node server.js`, cấu hình mẫu xem tại `.env.example`): `PORT` (mặc định 3000), `DB_FILE`, `LOCK_MINUTES` (mặc định 5), `APP_BASE_URL`, `JWT_SECRET`, cấu hình SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) và tài khoản ngân hàng nhận VietQR (`BANK_CODE`, `BANK_ACCOUNT`, `BANK_OWNER`). API test bị tắt mặc định; `cong_cu/server.js` tự bật ở môi trường test. Có thể đặt `ENABLE_TEST_API=1` khi cần chạy máy chủ phát triển phục vụ Robot; không bật ở production.
+Biến môi trường (tự nạp từ tệp `.env` nếu có khi chạy `node server.js`, cấu hình mẫu xem tại `.env.example`): `PORT` (mặc định 3000), `DB_FILE`, `LOCK_MINUTES` (mặc định 5), `APP_BASE_URL`, `JWT_SECRET`, `HOST` (địa chỉ lắng nghe, mặc định mọi giao diện), `ADMIN_EMAIL` / `ADMIN_PASSWORD` (chỉ dùng ở production), cấu hình SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) và tài khoản ngân hàng nhận VietQR (`BANK_CODE`, `BANK_ACCOUNT`, `BANK_OWNER`). API test bị tắt mặc định; `cong_cu/server.js` tự bật ở môi trường test. Có thể đặt `ENABLE_TEST_API=1` khi cần chạy máy chủ phát triển phục vụ Robot; không bật ở production.
 
 ## Tài khoản mẫu
 
@@ -37,6 +37,8 @@ Biến môi trường (tự nạp từ tệp `.env` nếu có khi chạy `node s
 | Quản trị viên | admin@petcare.vn | Admin123 |
 | Khách hàng | khach@petcare.vn | Khach123 |
 | Bị quản trị khóa | khoa@petcare.vn | Khoa1234 |
+
+> **Chỉ dành cho demo/kiểm thử.** Khi chạy `NODE_ENV=production`, PetCare **không** tạo các tài khoản trên; quản trị viên đầu tiên được tạo từ `ADMIN_EMAIL` và `ADMIN_PASSWORD` (≥ 8 ký tự, có chữ và số).
 
 Dữ liệu mẫu: 5 danh mục, 22 sản phẩm (21 đang bán gồm 1 sản phẩm hết hàng "Áo len cho mèo" và 1 sản phẩm đã ẩn "Áo mưa cho chó") và voucher mặc định `PETFIX10` (ở chế độ chạy thường; chế độ test giữ bảng voucher trống).
 
@@ -117,7 +119,7 @@ Sau khi nhận được nhận xét và góp ý từ thầy Trần Tuấn Vinh, 
 
 ## Kiểm thử giao diện bằng Robot Framework
 
-Bộ kiểm thử được phát triển theo từng nhóm chức năng bằng Robot Framework và SeleniumLibrary. Đặc tả testcase (178 testcase) nằm tại [`robot/testcases_petcare.xlsx`](robot/testcases_petcare.xlsx); các file `.robot` trong `robot/tests/` là testscript dùng để tự động chạy testcase theo mã Robot ID được ghi trong tài liệu. Bộ kiểm thử áp dụng phân vùng tương đương, phân tích giá trị biên, kiểm thử chuyển trạng thái, phân quyền và luồng nghiệp vụ. Tên package cài đặt phải giữ nguyên trong `robot/requirements.txt`; giải thích tiếng Việt nằm trong [`robot/danh_sach_thu_vien.txt`](robot/danh_sach_thu_vien.txt).
+Bộ kiểm thử được phát triển theo từng nhóm chức năng bằng Robot Framework và SeleniumLibrary. Đặc tả testcase (166 testcase, sheet `Template`, mã dạng `TC_...`) nằm tại [`robot/testcases_petcare.xlsx`](robot/testcases_petcare.xlsx); các file `.robot` trong `robot/tests/` là testscript dùng để tự động chạy testcase theo mã Robot ID được ghi trong tài liệu. Bộ kiểm thử áp dụng phân vùng tương đương, phân tích giá trị biên, kiểm thử chuyển trạng thái, phân quyền và luồng nghiệp vụ. Tên package cài đặt phải giữ nguyên trong `robot/requirements.txt`; giải thích tiếng Việt nằm trong [`robot/danh_sach_thu_vien.txt`](robot/danh_sach_thu_vien.txt).
 
 Yêu cầu: Python 3.10 trở lên, Google Chrome và Node.js theo phần Chạy ở trên. Tại thư mục gốc repo, mở hai terminal PowerShell.
 
@@ -162,6 +164,34 @@ robot --outputdir robot/results robot/tests
 Máy chủ kiểm thử dùng cổng `3101` và database riêng `robot/.test-data/petcare.db`; database ứng dụng mặc định không bị tác động. Mỗi test case nạp lại dữ liệu mẫu qua `POST /api/test/reset`. Báo cáo được tạo trong `robot/results`.
 
 Sau khi chạy xong, nhấn `Ctrl+C` ở terminal thứ nhất để dừng máy chủ kiểm thử.
+
+### Chạy headless và GitHub Actions
+
+Thêm `--variable HEADLESS:True` để chạy Chrome không giao diện (`--headless=new --no-sandbox --disable-dev-shm-usage`) và bỏ độ trễ Selenium 0,5 giây dùng khi demo:
+
+```
+robot --outputdir robot/results --variable HEADLESS:True robot/tests
+```
+
+Workflow [`.github/workflows/robot.yml`](.github/workflows/robot.yml) chạy toàn bộ 166 testcase trên `ubuntu-latest` (Node.js 22, Python 3.11, Chrome cài sẵn trên runner) khi push hoặc tạo pull request vào `main`: khởi động máy chủ test, chờ máy chủ phản hồi (tối đa 30 giây), chạy Robot ở chế độ headless rồi tải `log.html`, `report.html`, `output.xml`, ảnh chụp lỗi và `server.log` lên mục Artifacts của lần chạy.
+
+Phiên bản đã kiểm tra: Node.js ≥ 22.13, Python 3.10–3.11, Robot Framework 7.x, SeleniumLibrary 6.x, Google Chrome bản mới (Selenium Manager tự tải ChromeDriver phù hợp).
+
+## Triển khai production (lưu ý bảo mật)
+
+Khi đặt `NODE_ENV=production`, máy chủ kiểm tra cấu hình ngay lúc khởi động:
+
+- `JWT_SECRET` bắt buộc, ≥ 32 ký tự và không được là giá trị mẫu trong `.env.example`. Tạo chuỗi ngẫu nhiên: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
+- Không tạo tài khoản demo; tạo quản trị viên đầu tiên từ `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+- Phương thức chuyển khoản VietQR chỉ bật khi đủ `BANK_CODE`, `BANK_ACCOUNT`, `BANK_OWNER`; thiếu cấu hình thì đơn chuyển khoản bị từ chối (không dùng số tài khoản minh họa).
+- API test (`/api/test/*`) luôn tắt, kể cả khi đặt `ENABLE_TEST_API=1`. Máy chủ kiểm thử `cong_cu/server.js` chỉ lắng nghe trên `127.0.0.1`.
+
+## Giới hạn đã biết
+
+- SQLite dùng API đồng bộ (`node:sqlite`), phù hợp quy mô đồ án, chưa tối ưu cho nhiều người dùng đồng thời.
+- Khóa tạm sau 5 lần đăng nhập sai tính theo tài khoản, chưa giới hạn theo IP.
+- Upload ảnh kiểm tra định dạng, magic bytes và dung lượng (≤ 3 MB), chưa giải mã/chuẩn hóa ảnh.
+- Xác nhận chuyển khoản làm thủ công bởi admin, chưa tích hợp webhook ngân hàng.
 
 ### Chạy gửi email thật
 

@@ -154,13 +154,34 @@ function seedDefaultVoucher(now) {
 }
 
 const IS_TEST_ENV = process.env.NODE_ENV === 'test' || process.env.ENABLE_TEST_API === '1';
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
-function seed() {
-  const now = new Date().toISOString();
+// Tài khoản demo có mật khẩu công khai trong README: chỉ tạo ở môi trường phát triển/kiểm thử.
+// Production: chỉ tạo quản trị viên đầu tiên từ ADMIN_EMAIL / ADMIN_PASSWORD do người triển khai đặt.
+function seedUsers(now) {
   const insU = db.prepare('INSERT INTO users (fullname, email, phone, address, password_hash, role, status, email_verified, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
+  if (IS_PRODUCTION) {
+    const email = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    const password = String(process.env.ADMIN_PASSWORD || '');
+    if (!email || password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      console.warn('Production: chưa tạo tài khoản quản trị. Đặt ADMIN_EMAIL và ADMIN_PASSWORD (≥ 8 ký tự, có chữ và số) rồi khởi động lại.');
+      return;
+    }
+    if (db.prepare('SELECT 1 FROM users WHERE lower(email) = ?').get(email)) {
+      console.warn(`Production: email ${email} đã tồn tại, không tạo thêm tài khoản quản trị.`);
+      return;
+    }
+    insU.run('Quản trị viên', email, '', '', hashPassword(password), 'admin', 'active', 1, now);
+    return;
+  }
   insU.run('Quản trị viên', 'admin@petcare.vn', '0900000000', '1 Đường Láng, Hà Nội', hashPassword('Admin123'), 'admin', 'active', 1, now);
   insU.run('Nguyễn Văn A', 'khach@petcare.vn', '0912345678', '12 Nguyễn Trãi, Hà Nội', hashPassword('Khach123'), 'customer', 'active', 1, now);
   insU.run('Tài Khoản Bị Khóa', 'khoa@petcare.vn', '0987654321', '', hashPassword('Khoa1234'), 'customer', 'locked', 1, now);
+}
+
+function seed() {
+  const now = new Date().toISOString();
+  seedUsers(now);
   const insC = db.prepare('INSERT INTO categories (name) VALUES (?)');
   CATEGORIES.forEach(c => insC.run(c));
   const insP = db.prepare('INSERT INTO products (category_id, name, description, image, price, stock, is_active, created_at) VALUES (?,?,?,?,?,?,?,?)');
@@ -177,7 +198,12 @@ function reset() {
   });
 }
 
-if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0) reset();
-else if (!IS_TEST_ENV && db.prepare('SELECT COUNT(*) AS n FROM vouchers').get().n === 0) seedDefaultVoucher();
+const countOf = t => db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
+if (countOf('users') === 0 && countOf('products') === 0) reset();
+else {
+  // Production đã có dữ liệu nhưng chưa có quản trị viên (lần đầu thiếu ADMIN_*): tạo khi đã cấu hình.
+  if (IS_PRODUCTION && !db.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) seedUsers(new Date().toISOString());
+  if (!IS_TEST_ENV && countOf('vouchers') === 0) seedDefaultVoucher();
+}
 
 module.exports = { db, tx, reset };

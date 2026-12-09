@@ -3,7 +3,7 @@ const { api, HttpError } = require('../router');
 const { db, tx } = require('../db');
 const { requireAuth } = require('../auth');
 const { rules, collect } = require('../validate');
-const { formatOrder, cancelAndRestock } = require('../orders');
+const { bankConfig, formatOrder, cancelAndRestock } = require('../orders');
 
 function calcVoucherDiscount(code, subtotal) {
   const c = String(code || '').trim().toUpperCase();
@@ -52,6 +52,8 @@ api.post('/api/orders', requireAuth, ctx => {
     paymentMethod: ['cod', 'bank'].includes(b.paymentMethod) ? undefined : 'Vui lòng chọn phương thức thanh toán.',
   });
   if (errors) throw new HttpError(400, 'Dữ liệu không hợp lệ.', errors);
+  if (b.paymentMethod === 'bank' && !bankConfig())
+    throw new HttpError(400, 'Cửa hàng chưa hỗ trợ chuyển khoản. Vui lòng chọn thanh toán khi nhận hàng.', { paymentMethod: 'Phương thức chuyển khoản tạm thời không khả dụng.' });
 
   const selectedIds = Array.isArray(b.productIds)
     ? [...new Set(b.productIds.map(Number).filter(n => Number.isInteger(n) && n > 0))]
