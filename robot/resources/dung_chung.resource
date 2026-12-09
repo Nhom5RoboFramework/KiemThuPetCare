@@ -19,15 +19,16 @@ Mở Trang PetCare
     [Arguments]    ${trang}=index.html
     IF    '${HEADLESS}'.lower() == 'true'
         ${options}=    Evaluate    sys.modules['selenium.webdriver'].ChromeOptions()    sys
-        Call Method    ${options}    add_argument    --headless=new
+        Call Method    ${options}    add_argument    --headless\=new
         Call Method    ${options}    add_argument    --no-sandbox
         Call Method    ${options}    add_argument    --disable-dev-shm-usage
-        Call Method    ${options}    add_argument    --window-size=1440,1000
+        Call Method    ${options}    add_argument    --window-size\=1440,1000
         Open Browser    ${DIA_CHI_WEB}/${trang}    ${TRINH_DUYET}    options=${options}
+        Set Selenium Speed    0 seconds
     ELSE
         Open Browser    ${DIA_CHI_WEB}/${trang}    ${TRINH_DUYET}
+        Set Selenium Speed    ${TOC_DO_SELENIUM}
     END
-    Set Selenium Speed    ${TOC_DO_SELENIUM}
     Set Window Size    1440    1000
 
 Chuẩn Bị Ca Kiểm Thử
