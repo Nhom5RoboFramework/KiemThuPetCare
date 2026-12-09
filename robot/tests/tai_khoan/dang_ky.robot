@@ -241,3 +241,28 @@ Documentation     Kiểm thử đăng ký tài khoản khách hàng.
     Wait Until Element Contains    id:verifySuccess    Xác minh email thành công
     Go To    ${link}
     Wait Until Element Contains    id:verifyError    không hợp lệ hoặc đã hết hạn
+
+[ACC-REG-26] Xác minh email bằng mã OTP 6 chữ số ngay trên trang đăng ký
+    Go To    ${DIA_CHI_WEB}/register.html
+    Input Text    id:fullname    Otp User
+    Input Text    id:email    otp.user@example.com
+    Input Text    id:phone    0901234567
+    Input Password    id:password    Robot123
+    Input Password    id:confirmPassword    Robot123
+    Click Button    id:registerButton
+    Wait Until Element Is Visible    id:otpInput
+    Input Text    id:otpInput    000000
+    Click Button    id:verifyOtpButton
+    Wait Until Element Contains    id:resendRegisterError    không chính xác
+    Create Session    hopThuTest    ${DIA_CHI_WEB}
+    ${response}=    GET On Session    hopThuTest    url=/api/test/verification-link?email=otp.user@example.com
+    ${otp}=    Evaluate    $response.json()['otp']
+    Should Match Regexp    ${otp}    ^\\d{6}$
+    Input Text    id:otpInput    ${otp}
+    Click Button    id:verifyOtpButton
+    Wait Until Element Contains    id:resendRegisterMessage    Xác minh email thành công
+    Go To    ${DIA_CHI_WEB}/login.html
+    Input Text    id:email    otp.user@example.com
+    Input Password    id:password    Robot123
+    Click Button    id:loginButton
+    Wait Until Location Contains    index.html

@@ -88,3 +88,22 @@ Documentation     Kiểm thử kiểm tra giỏ và tạo đơn hàng.
     Clear Element Text    id:address
     Click Button    id:placeOrderButton
     Element Should Contain    id:addressError    Vui lòng nhập địa chỉ
+
+[CHECKOUT-10] Chuyển khoản VietQR: khách báo đã chuyển và quản trị viên xác nhận đã nhận tiền
+    Đăng Nhập Khách Hàng
+    Thêm Sản Phẩm Vào Giỏ    2    2
+    Go To    ${DIA_CHI_WEB}/checkout.html
+    Wait Until Element Is Visible    id:placeOrderButton
+    Select Radio Button    paymentMethod    bank
+    Click Button    id:placeOrderButton
+    Wait Until Element Is Visible    id:confirmTransferButton
+    Element Should Contain    id:bankPaymentBox    PC000001
+    Click Button    id:confirmTransferButton
+    Wait Until Element Contains    id:bankPaySuccess    đã báo chuyển khoản
+    Đăng Nhập Quản Trị Viên
+    Click Element    id:tabOrders
+    Wait Until Element Is Visible    css:.confirm-payment-btn
+    Element Should Contain    id:adminOrderList    Chờ xác nhận chuyển khoản
+    Click Button    css:.confirm-payment-btn
+    Wait Until Element Contains    id:adminOrderMessage    Đã thanh toán
+    Element Should Contain    id:adminOrderList    Đã thanh toán

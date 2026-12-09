@@ -1,32 +1,117 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title> Đăng ký - PetCare</title><link rel="stylesheet" href="css/style.css"></head>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Đăng ký - PetCare</title><link rel="stylesheet" href="css/style.css"></head>
 <body><div id="site-header"></div>
 <main class="container"><div class="card form-card">
   <h1>Đăng ký tài khoản</h1><p class="sub">Tạo tài khoản để mua hàng tại PetCare.</p>
   <form id="registerForm" novalidate>
-    <div class="field"><label for="fullname">Họ và tên</label><input id="fullname" type="text"><div class="error" id="fullnameError"></div></div>
-    <div class="field"><label for="email">Email</label><input id="email" type="text"><div class="error" id="emailError"></div></div>
-    <div class="field"><label for="phone">Số điện thoại</label><input id="phone" type="text" inputmode="numeric"><div class="error" id="phoneError"></div></div>
+    <div class="field"><label for="fullname">Họ và tên</label><input id="fullname" type="text" autocomplete="name"><div class="error" id="fullnameError"></div></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email"><div class="error" id="emailError"></div></div>
+    <div class="field"><label for="phone">Số điện thoại</label><input id="phone" type="text" inputmode="numeric" autocomplete="tel"><div class="error" id="phoneError"></div></div>
     <div class="field"><label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="new-password"><div class="hint">Tối thiểu 8 ký tự, gồm cả chữ và số.</div><div class="error" id="passwordError"></div></div>
     <div class="field"><label for="confirmPassword">Xác nhận mật khẩu</label><input id="confirmPassword" type="password" autocomplete="new-password"><div class="error" id="confirmPasswordError"></div></div>
     <div class="success" id="successMessage"></div><div class="alert" id="formError"></div>
     <button class="btn" type="submit" id="registerButton" style="width:100%">Đăng ký</button>
   </form>
-  <p class="sub" style="margin-top:14px">Đã có tài khoản? <a href="login.html" id="loginLink"><b>Đăng nhập</b></a></p>
+  <div class="verify-box" id="verifyBox" hidden>
+    <h3>Nhập mã xác minh email</h3>
+    <p>Chúng tôi đã gửi mã 6 chữ số tới <strong id="verifyEmailDisplay"></strong>. Nhập mã bên dưới để kích hoạt ngay trên trang này (nhớ kiểm tra cả mục <em>Spam / Quảng cáo</em> nếu chưa thấy).</p>
+    <form class="otp-row" id="otpForm" novalidate>
+      <input class="otp-input" id="otpInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Nhập 6 chữ số">
+      <button class="btn btn-sm" id="verifyOtpButton" type="submit">Xác minh</button>
+    </form>
+    <div class="success" id="resendRegisterMessage"></div>
+    <div class="alert" id="resendRegisterError"></div>
+    <div class="verify-actions">
+      <button class="btn btn-outline btn-sm" id="resendRegisterButton" type="button">Gửi lại mã xác minh</button>
+    </div>
+  </div>
+  <p class="sub" style="margin-top:16px">Đã có tài khoản? <a href="login.html" id="loginLink"><b>Đăng nhập</b></a></p>
 </div></main>
 <script src="js/app.js"></script>
 <script>
 (function () {
-  const { $, call, setErrors, setMsg } = PetCare;
+  const { $, call, setErrors, setMsg, cooldown } = PetCare;
   const F = ['fullname', 'email', 'phone', 'password', 'confirmPassword'];
+  const RESEND_LABEL = 'Gửi lại mã xác minh';
+  let pendingEmail = '';
+
+  function showVerifyBox(email, waitSeconds) {
+    pendingEmail = email.trim();
+    $('verifyEmailDisplay').textContent = pendingEmail;
+    $('otpForm').hidden = false;
+    $('otpInput').value = '';
+    $('resendRegisterButton').hidden = false;
+    setMsg('resendRegisterMessage', ''); setMsg('resendRegisterError', '');
+    $('verifyBox').hidden = false;
+    cooldown($('resendRegisterButton'), waitSeconds, RESEND_LABEL);
+    $('otpInput').focus();
+  }
+
+  function markVerifiedHere(redirect) {
+    if ($('verifyBox').hidden) return;
+    cooldown($('resendRegisterButton'), 0, RESEND_LABEL);
+    $('otpForm').hidden = true;
+    $('resendRegisterButton').hidden = true;
+    $('verifyBox').querySelector('h3').textContent = 'Email đã được xác minh';
+    $('verifyBox').querySelector('p').innerHTML = `Tài khoản <strong>${PetCare.esc(pendingEmail)}</strong> đã sẵn sàng. Đang chuyển đến trang đăng nhập...`;
+    setMsg('resendRegisterError', '');
+    setMsg('resendRegisterMessage', 'Xác minh email thành công. Bạn có thể đăng nhập.');
+    if (redirect && !navigator.webdriver) {
+      setTimeout(() => { location.href = 'login.html?email=' + encodeURIComponent(pendingEmail); }, 1200);
+    }
+  }
+  window.addEventListener('storage', e => { if (e.key === 'petcare_email_verified') markVerifiedHere(false); });
+  if (typeof BroadcastChannel !== 'undefined') new BroadcastChannel('petcare_verify').onmessage = () => markVerifiedHere(false);
+
+  $('otpForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const otp = $('otpInput').value.trim();
+    setMsg('resendRegisterMessage', ''); setMsg('resendRegisterError', '');
+    if (!/^\d{6}$/.test(otp)) { setMsg('resendRegisterError', 'Vui lòng nhập đủ 6 chữ số.'); return; }
+    const btn = $('verifyOtpButton');
+    btn.disabled = true; btn.textContent = 'Đang kiểm tra...';
+    const r = await call('POST', '/api/auth/verify-email', { email: pendingEmail, otp });
+    btn.disabled = false; btn.textContent = 'Xác minh';
+    if (r.status === 200) markVerifiedHere(true);
+    else setMsg('resendRegisterError', r.data.error || 'Mã xác minh không hợp lệ.');
+  });
+
   $('registerForm').addEventListener('submit', async e => {
     e.preventDefault();
+    const btn = $('registerButton');
+    if (btn.disabled) return;
     setErrors(F, {}); setMsg('successMessage', ''); setMsg('formError', '');
     const body = {}; F.forEach(f => body[f] = $(f).value);
+    btn.disabled = true; btn.textContent = 'Đang xử lý...';
     const r = await call('POST', '/api/auth/register', body);
-    if (r.status === 201) { setMsg('successMessage', r.data.message); $('registerForm').reset(); }
-    else if (r.data.errors) setErrors(F, r.data.errors);
-    else setMsg('formError', r.data.error);
+    btn.disabled = false; btn.textContent = 'Đăng ký';
+    if (r.status === 201) {
+      setMsg('successMessage', r.data.message);
+      showVerifyBox(body.email, 60);
+      $('registerForm').reset();
+    } else if (r.status === 503) {
+      setMsg('formError', r.data.error);
+      showVerifyBox(body.email, 0);
+    } else if (r.data.errors) {
+      setErrors(F, r.data.errors);
+    } else {
+      setMsg('formError', r.data.error);
+    }
+  });
+
+  $('resendRegisterButton').addEventListener('click', async () => {
+    if (!pendingEmail) return;
+    const btn = $('resendRegisterButton');
+    setMsg('resendRegisterMessage', ''); setMsg('resendRegisterError', '');
+    btn.disabled = true; btn.textContent = 'Đang gửi...';
+    const r = await call('POST', '/api/auth/resend-verification', { email: pendingEmail });
+    if (r.status === 200) {
+      setMsg('resendRegisterMessage', r.data.message);
+      cooldown(btn, 60, RESEND_LABEL);
+    } else {
+      setMsg('resendRegisterError', r.data.error || 'Chưa gửi được email xác minh.');
+      cooldown(btn, 0, RESEND_LABEL);
+    }
   });
 })();
 </script></body></html>

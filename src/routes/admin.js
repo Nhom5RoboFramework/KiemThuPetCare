@@ -6,7 +6,7 @@ const { api, HttpError } = require('../router');
 const { db, tx } = require('../db');
 const { requireAdmin } = require('../auth');
 const { collect, isInt } = require('../validate');
-const { STATUS_TEXT, TRANSITIONS, formatOrder, cancelAndRestock } = require('../orders');
+const { STATUS_TEXT, PAYMENT_STATUS_TEXT, TRANSITIONS, formatOrder, cancelAndRestock } = require('../orders');
 
 function logAudit(ctx, action, target, detail = '') {
   db.prepare('INSERT INTO audit_logs (user_id, user_email, action, target, detail, created_at) VALUES (?,?,?,?,?,?)')
@@ -94,8 +94,23 @@ api.put('/api/admin/orders/:id/status', requireAdmin, ctx => {
   if (!STATUS_TEXT[next]) throw new HttpError(400, 'Trạng thái không hợp lệ.');
   if (!TRANSITIONS[o.status].includes(next))
     throw new HttpError(400, `Không thể chuyển từ "${STATUS_TEXT[o.status]}" sang "${STATUS_TEXT[next]}".`);
-  tx(() => { if (next === 'cancelled') cancelAndRestock(o.id); else db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, o.id); });
+  tx(() => {
+    if (next === 'cancelled') cancelAndRestock(o.id);
+    else if (next === 'completed') db.prepare("UPDATE orders SET status = 'completed', payment_status = 'paid' WHERE id = ?").run(o.id);
+    else db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, o.id);
+  });
   logAudit(ctx, 'Đổi trạng thái đơn', o.code, `${STATUS_TEXT[o.status]} -> ${STATUS_TEXT[next]}`);
+  return formatOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(o.id), true);
+});
+
+api.put('/api/admin/orders/:id/payment', requireAdmin, ctx => {
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(ctx.params.id));
+  if (!o) throw new HttpError(404, 'Không tìm thấy đơn hàng.');
+  if (o.status === 'cancelled') throw new HttpError(400, 'Không thể cập nhật thanh toán cho đơn đã hủy.');
+  const next = ctx.body.paymentStatus;
+  if (!['paid', 'unpaid'].includes(next)) throw new HttpError(400, 'Trạng thái thanh toán không hợp lệ.');
+  db.prepare('UPDATE orders SET payment_status = ? WHERE id = ?').run(next, o.id);
+  logAudit(ctx, 'Cập nhật thanh toán', o.code, `${PAYMENT_STATUS_TEXT[o.payment_status || 'unpaid']} -> ${PAYMENT_STATUS_TEXT[next]}`);
   return formatOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(o.id), true);
 });
 
@@ -195,6 +210,13 @@ api.delete('/api/admin/categories/:id', requireAdmin, ctx => {
 
 // Upload ảnh sản phẩm (base64 -> public/uploads/)
 const UPLOADS_DIR = path.join(__dirname, '..', '..', 'public', 'uploads');
+function hasValidImageMagic(buf, ext) {
+  if (ext === 'png') return buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (ext === 'jpg') return buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (ext === 'gif') return buf.length >= 6 && ['GIF87a', 'GIF89a'].includes(buf.subarray(0, 6).toString('ascii'));
+  if (ext === 'webp') return buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
+  return false;
+}
 api.post('/api/admin/upload', requireAdmin, ctx => {
   const dataUrl = String(ctx.body.data ?? '');
   const m = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
@@ -202,6 +224,7 @@ api.post('/api/admin/upload', requireAdmin, ctx => {
   const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
   const buf = Buffer.from(m[2], 'base64');
   if (buf.length > 3 * 1024 * 1024) throw new HttpError(400, 'Ảnh quá lớn (tối đa 3MB).');
+  if (!hasValidImageMagic(buf, ext)) throw new HttpError(400, 'Nội dung ảnh không khớp với định dạng khai báo.');
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   const filename = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
   fs.writeFileSync(path.join(UPLOADS_DIR, filename), buf);
@@ -209,22 +232,38 @@ api.post('/api/admin/upload', requireAdmin, ctx => {
 });
 
 // Quản lý Voucher / Khuyến mãi
-api.get('/api/admin/vouchers', requireAdmin, () => db.prepare('SELECT * FROM vouchers ORDER BY id DESC').all());
-
-api.post('/api/admin/vouchers', requireAdmin, ctx => {
-  const b = ctx.body;
+function parseVoucher(b, excludeId) {
   const code = String(b.code || '').trim().toUpperCase();
   const type = b.type === 'percent' ? 'percent' : 'fixed';
-  const value = Number(b.value), minOrder = Number(b.minOrder || 0), maxUses = Number(b.maxUses || 0);
+  const value = Number(b.value), minOrder = Math.max(0, Number(b.minOrder || 0)), maxUses = Math.max(0, Number(b.maxUses || 0));
   const expiresAt = String(b.expiresAt || '').trim();
+  const dup = excludeId
+    ? db.prepare('SELECT 1 FROM vouchers WHERE UPPER(code)=? AND id<>?').get(code, excludeId)
+    : db.prepare('SELECT 1 FROM vouchers WHERE UPPER(code)=?').get(code);
   const errors = collect({
-    code: !code || code.length < 3 || code.length > 30 ? 'Mã voucher phải từ 3 đến 30 ký tự.' : (db.prepare('SELECT 1 FROM vouchers WHERE UPPER(code)=?').get(code) ? 'Mã voucher đã tồn tại.' : undefined),
+    code: !code || code.length < 3 || code.length > 30 ? 'Mã voucher phải từ 3 đến 30 ký tự.' : (dup ? 'Mã voucher đã tồn tại.' : undefined),
     value: !isInt(value) || value <= 0 || (type === 'percent' && value > 100) ? (type === 'percent' ? 'Phần trăm giảm phải từ 1 đến 100.' : 'Số tiền giảm phải lớn hơn 0.') : undefined,
   });
   if (errors) throw new HttpError(400, 'Dữ liệu không hợp lệ.', errors);
+  return { code, type, value, minOrder, maxUses, expiresAt };
+}
+
+api.get('/api/admin/vouchers', requireAdmin, () => db.prepare('SELECT * FROM vouchers ORDER BY id DESC').all());
+
+api.post('/api/admin/vouchers', requireAdmin, ctx => {
+  const v = parseVoucher(ctx.body);
   const r = db.prepare('INSERT INTO vouchers (code, type, value, min_order, max_uses, expires_at, is_active, created_at) VALUES (?,?,?,?,?,?,1,?)')
-    .run(code, type, value, Math.max(0, minOrder), Math.max(0, maxUses), expiresAt, new Date().toISOString());
+    .run(v.code, v.type, v.value, v.minOrder, v.maxUses, v.expiresAt, new Date().toISOString());
   return [201, db.prepare('SELECT * FROM vouchers WHERE id = ?').get(Number(r.lastInsertRowid))];
+});
+
+api.put('/api/admin/vouchers/:id', requireAdmin, ctx => {
+  const id = Number(ctx.params.id);
+  if (!db.prepare('SELECT 1 FROM vouchers WHERE id = ?').get(id)) throw new HttpError(404, 'Không tìm thấy voucher.');
+  const v = parseVoucher(ctx.body, id);
+  db.prepare('UPDATE vouchers SET code=?, type=?, value=?, min_order=?, max_uses=?, expires_at=? WHERE id=?')
+    .run(v.code, v.type, v.value, v.minOrder, v.maxUses, v.expiresAt, id);
+  return db.prepare('SELECT * FROM vouchers WHERE id = ?').get(id);
 });
 
 api.put('/api/admin/vouchers/:id/toggle', requireAdmin, ctx => {

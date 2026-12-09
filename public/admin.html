@@ -8,7 +8,7 @@
     <div class="tabs">
       <button class="tab active" id="tabProducts" data-panel="panelProducts" type="button">Sản phẩm</button>
       <button class="tab" id="tabCategories" data-panel="panelCategories" type="button">Danh mục</button>
-      <button class="tab" id="tabOrders" data-panel="panelOrders" type="button">Đơn hàng</button>
+      <button class="tab" id="tabOrders" data-panel="panelOrders" type="button">Đơn hàng <span class="badge badge-alert" id="tabOrderNotifCount" hidden>0</span></button>
       <button class="tab" id="tabUsers" data-panel="panelUsers" type="button">Người dùng</button>
       <button class="tab" id="tabVouchers" data-panel="panelVouchers" type="button">Khuyến mãi</button>
       <button class="tab" id="tabStats" data-panel="panelStats" type="button">Thống kê</button>
@@ -63,7 +63,7 @@
       </div>
       <div class="alert" id="adminOrderError"></div><div class="success" id="adminOrderMessage"></div>
       <div class="card" id="adminOrderDetail" style="display:none;margin-bottom:18px"></div>
-      <table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th class="num">Tổng tiền</th><th>Ngày đặt</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="adminOrderList"></tbody></table>
+      <table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th class="num">Tổng tiền</th><th>Thanh toán</th><th>Ngày đặt</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="adminOrderList"></tbody></table>
       <p class="empty" id="adminOrderEmpty" style="display:none">Không có đơn hàng</p>
     </section>
 
@@ -79,7 +79,8 @@
 
     <section class="panel" id="panelVouchers">
       <form class="card" id="voucherForm" novalidate>
-        <h2 style="margin-top:0">Tạo mã giảm giá</h2>
+        <h2 style="margin-top:0" id="voucherFormTitle">Tạo mã giảm giá</h2>
+        <input type="hidden" id="voucherId">
         <div class="row">
           <div class="field"><label for="vCode">Mã voucher</label><input id="vCode" type="text" placeholder="VD: PETCARE20"><div class="error" id="vCodeError"></div></div>
           <div class="field"><label for="vType">Loại giảm</label><select id="vType"><option value="fixed">Số tiền cố định (đ)</option><option value="percent">Phần trăm (%)</option></select></div>
@@ -92,6 +93,7 @@
         </div>
         <div class="alert" id="voucherError"></div><div class="success" id="voucherMessage"></div>
         <button class="btn" type="submit" id="saveVoucherButton">Tạo voucher</button>
+        <button class="btn btn-outline" type="button" id="cancelVoucherEditButton" style="display:none">Hủy sửa</button>
       </form>
       <h2>Danh sách mã giảm giá</h2>
       <table><thead><tr><th>Mã</th><th>Mức giảm</th><th class="num">Đơn tối thiểu</th><th class="num">Đã dùng / Tối đa</th><th>Hết hạn</th><th>Trạng thái</th><th></th></tr></thead><tbody id="adminVoucherList"></tbody></table>
@@ -114,7 +116,7 @@
       </div>
       <h2>Top sản phẩm bán chạy</h2>
       <table><thead><tr><th>Sản phẩm</th><th class="num">Đã bán</th><th class="num">Doanh thu</th></tr></thead><tbody id="topProductsList"></tbody></table>
-      <h2>Nhật ký thao tác (Audit Log)</h2>
+      <h2>Nhật ký thao tác</h2>
       <table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead><tbody id="auditLogList"></tbody></table>
     </section>
   </div>
@@ -122,7 +124,7 @@
 <script src="js/app.js"></script>
 <script>
 (async function () {
-  const { $, esc, money, call, setErrors, setMsg, statusBadge, dateText, STATUS } = PetCare;
+  const { $, esc, money, call, setErrors, setMsg, statusBadge, paymentBadge, dateText, STATUS } = PetCare;
   const me = await PetCare.requireAdmin(); if (!me) return;
 
   // ---- Thẻ
@@ -138,7 +140,7 @@
   let products = [];
   function renderImg(img, size = 36) {
     if (img && (img.startsWith('/') || img.startsWith('http'))) return `<img src="${esc(img)}" alt="" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:8px;vertical-align:middle">`;
-    return esc(img || '🐾');
+    return '';
   }
   function updatePreview(val) {
     $('pImagePreview').innerHTML = val && (val.startsWith('/') || val.startsWith('http')) ? `<img src="${esc(val)}" alt="Xem trước" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-top:6px">` : '';
@@ -182,7 +184,8 @@
     });
     $('adminProductList').innerHTML = list.map(p => {
       const stockBadge = p.stock === 0 ? ' <span class="status st-cancelled">Hết hàng</span>' : (p.stock < 5 ? ' <span class="status st-pending">Sắp hết</span>' : '');
-      return `<tr data-id="${p.id}"><td>${p.id}</td><td><b class="p-name">${renderImg(p.image)} ${esc(p.name)}</b></td><td>${esc(p.category)}</td>
+      const imgHtml = renderImg(p.image);
+      return `<tr data-id="${p.id}"><td>${p.id}</td><td><b class="p-name">${imgHtml ? imgHtml + ' ' : ''}${esc(p.name)}</b></td><td>${esc(p.category)}</td>
         <td class="num">${money(p.price)}</td><td class="num p-stock">${p.stock}${stockBadge}</td><td>${p.isActive ? '<span class="status st-active">Đang bán</span>' : '<span class="status st-locked">Đã ẩn</span>'}</td>
         <td><div class="actions"><button class="btn btn-outline btn-sm edit-product" data-id="${p.id}" type="button">Sửa</button>
         <button class="btn btn-outline btn-sm toggle-product" data-id="${p.id}" type="button">${p.isActive ? 'Ẩn' : 'Hiện'}</button>
@@ -278,8 +281,10 @@
     setMsg('adminOrderError', '');
     $('adminOrderEmpty').style.display = r.data.length ? 'none' : 'block';
     $('adminOrderList').innerHTML = r.data.map(o => `<tr data-id="${o.id}"><td><b class="order-code">${o.code}</b></td><td>${esc(o.customerName)}<br><small>${esc(o.customerEmail)}</small></td>
-      <td class="num">${money(o.total)}</td><td>${dateText(o.createdAt)}</td><td class="order-status">${statusBadge(o.status)}</td>
-      <td><div class="actions"><button class="btn btn-outline btn-sm view-order" data-id="${o.id}" type="button">Chi tiết</button>${NEXT[o.status].map(([s, l]) => `<button class="btn ${s === 'cancelled' ? 'btn-danger' : ''} btn-sm status-btn" data-id="${o.id}" data-status="${s}" type="button">${l}</button>`).join('')}</div></td></tr>`).join('');
+      <td class="num">${money(o.total)}</td>
+      <td class="order-payment"><small>${o.paymentMethod === 'bank' ? 'Chuyển khoản' : 'Thanh toán khi nhận hàng'}</small><br>${paymentBadge(o.paymentStatus)}</td>
+      <td>${dateText(o.createdAt)}</td><td class="order-status">${statusBadge(o.status)}</td>
+      <td><div class="actions"><button class="btn btn-outline btn-sm view-order" data-id="${o.id}" type="button">Chi tiết</button>${o.status !== 'cancelled' && o.paymentMethod === 'bank' && o.paymentStatus !== 'paid' ? `<button class="btn btn-warm btn-sm confirm-payment-btn" data-id="${o.id}" type="button">Đã nhận tiền</button>` : ''}${NEXT[o.status].map(([s, l]) => `<button class="btn ${s === 'cancelled' ? 'btn-danger' : ''} btn-sm status-btn" data-id="${o.id}" data-status="${s}" type="button">${l}</button>`).join('')}</div></td></tr>`).join('');
   }
   $('orderStatusFilter').addEventListener('change', loadOrders);
   $('orderSearch').addEventListener('input', loadOrders);
@@ -292,6 +297,7 @@
       box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Chi tiết đơn ${esc(o.code)}</h2><button class="btn btn-outline btn-sm" id="closeOrderDetail" type="button">Đóng</button></div>
         <p><b>Người nhận:</b> ${esc(o.receiverName)} — <b>SĐT:</b> ${esc(o.receiverPhone)}</p>
         <p><b>Địa chỉ:</b> ${esc(o.shippingAddress)}</p>
+        <p><b>Thanh toán:</b> ${o.paymentMethod === 'bank' ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng'} ${paymentBadge(o.paymentStatus)} — <b>Thu hộ khi nhận:</b> ${money(o.codAmount ?? o.total)}</p>
         ${o.note ? `<p><b>Ghi chú:</b> ${esc(o.note)}</p>` : ''}
         <p style="margin:8px 0"><b>Trạng thái:</b> ${statusBadge(o.status)} — <b>Ngày đặt:</b> ${dateText(o.createdAt)}</p>
         <table style="margin-top:10px"><thead><tr><th>Sản phẩm</th><th class="num">Đơn giá</th><th class="num">SL</th><th class="num">Thành tiền</th></tr></thead>
@@ -301,11 +307,19 @@
       box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
     }
+    if (e.target.classList.contains('confirm-payment-btn')) {
+      setMsg('adminOrderError', ''); setMsg('adminOrderMessage', '');
+      const r = await call('PUT', `/api/admin/orders/${e.target.dataset.id}/payment`, { paymentStatus: 'paid' });
+      if (r.status === 200) setMsg('adminOrderMessage', `Đơn ${r.data.code}: Đã thanh toán.`); else setMsg('adminOrderError', r.data.error);
+      await loadOrders(); PetCare.refreshNotifications();
+      return;
+    }
     if (!e.target.classList.contains('status-btn')) return;
     setMsg('adminOrderError', ''); setMsg('adminOrderMessage', '');
     const r = await call('PUT', `/api/admin/orders/${e.target.dataset.id}/status`, { status: e.target.dataset.status });
     if (r.status === 200) setMsg('adminOrderMessage', `Đơn ${r.data.code}: ${r.data.statusText}.`); else setMsg('adminOrderError', r.data.error);
     await loadOrders();
+    PetCare.refreshNotifications();
   });
 
   // ---- Người dùng
@@ -346,9 +360,20 @@
   });
 
   // ---- Khuyến mãi (Voucher)
+  let vouchers = [];
+  function resetVoucherForm() {
+    $('voucherId').value = '';
+    $('voucherForm').reset();
+    $('voucherFormTitle').textContent = 'Tạo mã giảm giá';
+    $('saveVoucherButton').textContent = 'Tạo voucher';
+    $('cancelVoucherEditButton').style.display = 'none';
+    setErrors(['vCode', 'vValue'], {});
+    setMsg('voucherError', '');
+  }
   async function loadVouchers() {
     const r = await call('GET', '/api/admin/vouchers');
-    $('adminVoucherList').innerHTML = (r.data || []).map(v => `<tr>
+    vouchers = r.data || [];
+    $('adminVoucherList').innerHTML = vouchers.map(v => `<tr>
       <td><b>${esc(v.code)}</b></td>
       <td>${v.type === 'percent' ? v.value + '%' : money(v.value)}</td>
       <td class="num">${money(v.min_order)}</td>
@@ -356,26 +381,49 @@
       <td>${v.expires_at ? esc(v.expires_at) : 'Không giới hạn'}</td>
       <td>${v.is_active ? '<span class="status st-active">Đang bật</span>' : '<span class="status st-locked">Đã tắt</span>'}</td>
       <td><div class="actions">
+        <button class="btn btn-outline btn-sm edit-voucher" data-id="${v.id}" type="button">Sửa</button>
         <button class="btn btn-outline btn-sm toggle-voucher" data-id="${v.id}" type="button">${v.is_active ? 'Tắt' : 'Bật'}</button>
         <button class="btn btn-danger btn-sm delete-voucher" data-id="${v.id}" type="button">Xóa</button>
       </div></td>
     </tr>`).join('');
   }
+  $('cancelVoucherEditButton').addEventListener('click', () => { resetVoucherForm(); setMsg('voucherMessage', ''); });
   $('voucherForm').addEventListener('submit', async e => {
     e.preventDefault(); setErrors(['vCode', 'vValue'], {}); setMsg('voucherError', ''); setMsg('voucherMessage', '');
-    const r = await call('POST', '/api/admin/vouchers', {
+    const id = $('voucherId').value;
+    const payload = {
       code: $('vCode').value, type: $('vType').value, value: $('vValue').value,
       minOrder: $('vMinOrder').value, maxUses: $('vMaxUses').value, expiresAt: $('vExpiresAt').value
-    });
-    if (r.status === 201) { $('voucherForm').reset(); setMsg('voucherMessage', 'Đã tạo voucher ' + r.data.code); await loadVouchers(); }
-    else if (r.data.errors) setErrors(['vCode', 'vValue'], { vCode: r.data.errors.code, vValue: r.data.errors.value });
+    };
+    const r = id ? await call('PUT', '/api/admin/vouchers/' + id, payload) : await call('POST', '/api/admin/vouchers', payload);
+    if (r.status === 200 || r.status === 201) {
+      resetVoucherForm();
+      setMsg('voucherMessage', (id ? 'Đã cập nhật voucher ' : 'Đã tạo voucher ') + r.data.code);
+      await loadVouchers();
+    } else if (r.data.errors) setErrors(['vCode', 'vValue'], { vCode: r.data.errors.code, vValue: r.data.errors.value });
     else setMsg('voucherError', r.data.error);
   });
   $('adminVoucherList').addEventListener('click', async e => {
     const id = Number(e.target.dataset.id); if (!id) return;
+    if (e.target.classList.contains('edit-voucher')) {
+      const v = vouchers.find(x => x.id === id); if (!v) return;
+      $('voucherId').value = v.id;
+      $('vCode').value = v.code;
+      $('vType').value = v.type;
+      $('vValue').value = v.value;
+      $('vMinOrder').value = v.min_order;
+      $('vMaxUses').value = v.max_uses;
+      $('vExpiresAt').value = v.expires_at || '';
+      $('voucherFormTitle').textContent = 'Sửa mã giảm giá #' + v.id;
+      $('saveVoucherButton').textContent = 'Lưu thay đổi';
+      $('cancelVoucherEditButton').style.display = 'inline-block';
+      setErrors(['vCode', 'vValue'], {}); setMsg('voucherError', ''); setMsg('voucherMessage', '');
+      scrollTo(0, 0);
+    }
     if (e.target.classList.contains('toggle-voucher')) { await call('PUT', `/api/admin/vouchers/${id}/toggle`); await loadVouchers(); }
     if (e.target.classList.contains('delete-voucher')) {
       if (e.target.dataset.armed !== '1') { e.target.dataset.armed = '1'; e.target.textContent = 'Bấm lại để xóa'; return; }
+      if ($('voucherId').value === String(id)) resetVoucherForm();
       await call('DELETE', `/api/admin/vouchers/${id}`); await loadVouchers();
     }
   });

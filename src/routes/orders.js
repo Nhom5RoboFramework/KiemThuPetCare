@@ -17,6 +17,24 @@ function calcVoucherDiscount(code, subtotal) {
   return { discount, voucher: v };
 }
 
+api.get('/api/vouchers', () => {
+  const now = new Date();
+  const rows = db.prepare('SELECT id, code, type, value, min_order, max_uses, used_count, expires_at FROM vouchers WHERE is_active = 1 ORDER BY id DESC').all();
+  return rows
+    .filter(v => (!v.expires_at || new Date(v.expires_at) >= now) && (v.max_uses === 0 || v.used_count < v.max_uses))
+    .map(v => ({
+      id: v.id,
+      code: v.code,
+      type: v.type,
+      value: v.value,
+      minOrder: v.min_order,
+      maxUses: v.max_uses,
+      usedCount: v.used_count,
+      remainingUses: v.max_uses > 0 ? Math.max(0, v.max_uses - v.used_count) : null,
+      expiresAt: v.expires_at || ''
+    }));
+});
+
 api.post('/api/vouchers/check', requireAuth, ctx => {
   const subtotal = Number(ctx.body.subtotal || 0);
   const { discount, voucher } = calcVoucherDiscount(ctx.body.code, subtotal);
@@ -35,11 +53,21 @@ api.post('/api/orders', requireAuth, ctx => {
   });
   if (errors) throw new HttpError(400, 'Dữ liệu không hợp lệ.', errors);
 
+  const selectedIds = Array.isArray(b.productIds)
+    ? [...new Set(b.productIds.map(Number).filter(n => Number.isInteger(n) && n > 0))]
+    : null;
+  if (selectedIds && !selectedIds.length) throw new HttpError(400, 'Vui lòng chọn ít nhất một sản phẩm để đặt hàng.');
+
   const order = tx(() => {
     // Đọc lại giỏ và tồn kho từ CSDL, không tin dữ liệu từ trình duyệt
-    const rows = db.prepare(`SELECT c.product_id, c.quantity, p.name, p.price, p.stock, p.is_active
+    let rows = db.prepare(`SELECT c.product_id, c.quantity, p.name, p.price, p.stock, p.is_active
       FROM cart_items c JOIN products p ON p.id = c.product_id WHERE c.user_id = ? ORDER BY c.id`).all(ctx.user.id);
     if (!rows.length) throw new HttpError(400, 'Giỏ hàng trống.');
+    if (selectedIds) {
+      const idSet = new Set(selectedIds);
+      rows = rows.filter(r => idSet.has(r.product_id));
+      if (!rows.length) throw new HttpError(400, 'Không tìm thấy sản phẩm đã chọn trong giỏ hàng.');
+    }
     for (const r of rows) {
       if (!r.is_active) throw new HttpError(400, `Sản phẩm "${r.name}" đã ngừng bán.`);
       if (r.quantity > r.stock) throw new HttpError(400, `Sản phẩm "${r.name}" chỉ còn ${r.stock} trong kho.`);
@@ -47,15 +75,16 @@ api.post('/api/orders', requireAuth, ctx => {
     const subtotal = rows.reduce((s, r) => s + r.price * r.quantity, 0);
     const { discount, voucher } = calcVoucherDiscount(b.voucherCode, subtotal);
     const total = Math.max(0, subtotal - discount);
-    const res = db.prepare('INSERT INTO orders (user_id, status, total, receiver, phone, address, payment_method, created_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(ctx.user.id, 'pending', total, String(b.receiver).trim(), String(b.phone).trim(), String(b.address).trim(), b.paymentMethod, new Date().toISOString());
+    const payStatus = total === 0 ? 'paid' : 'unpaid';
+    const res = db.prepare('INSERT INTO orders (user_id, status, total, receiver, phone, address, payment_method, payment_status, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(ctx.user.id, 'pending', total, String(b.receiver).trim(), String(b.phone).trim(), String(b.address).trim(), b.paymentMethod, payStatus, new Date().toISOString());
     if (voucher) db.prepare('UPDATE vouchers SET used_count = used_count + 1 WHERE id = ?').run(voucher.id);
     const id = Number(res.lastInsertRowid);
     db.prepare('UPDATE orders SET code = ? WHERE id = ?').run('PC' + String(id).padStart(6, '0'), id);
     const insI = db.prepare('INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity) VALUES (?,?,?,?,?)');
     const dec = db.prepare('UPDATE products SET stock = stock - ? WHERE id = ?');
-    rows.forEach(r => { insI.run(id, r.product_id, r.name, r.price, r.quantity); dec.run(r.quantity, r.product_id); });
-    db.prepare('DELETE FROM cart_items WHERE user_id = ?').run(ctx.user.id);
+    const delC = db.prepare('DELETE FROM cart_items WHERE user_id = ? AND product_id = ?');
+    rows.forEach(r => { insI.run(id, r.product_id, r.name, r.price, r.quantity); dec.run(r.quantity, r.product_id); delC.run(ctx.user.id, r.product_id); });
     return db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
   });
   return [201, formatOrder(order, true)];
@@ -72,6 +101,16 @@ function ownOrder(ctx) {
   return o;
 }
 api.get('/api/orders/:id', requireAuth, ctx => formatOrder(ownOrder(ctx), true));
+
+// Khách xác nhận đã chuyển khoản cho đơn thanh toán bằng ngân hàng
+api.post('/api/orders/:id/confirm-transfer', requireAuth, ctx => {
+  const o = ownOrder(ctx);
+  if (o.payment_method !== 'bank') throw new HttpError(400, 'Đơn hàng này không dùng hình thức chuyển khoản.');
+  if (o.status === 'cancelled') throw new HttpError(400, 'Đơn hàng đã bị hủy.');
+  if (o.payment_status === 'paid') throw new HttpError(400, 'Đơn hàng đã được xác nhận thanh toán.');
+  db.prepare("UPDATE orders SET payment_status = 'pending_verify' WHERE id = ?").run(o.id);
+  return formatOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(o.id), true);
+});
 
 // FR18 – Khách hủy đơn khi còn "Chờ xác nhận"
 api.post('/api/orders/:id/cancel', requireAuth, ctx => {

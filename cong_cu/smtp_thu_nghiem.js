@@ -3,9 +3,9 @@ const net = require('node:net');
 
 const thuDaNhan = new Map();
 
-function docLienKetXacMinh(raw) {
+function docHeader(raw, name) {
   const headers = raw.split('\r\n\r\n', 1)[0].replace(/\r\n[ \t]+/g, ' ');
-  const match = headers.match(/^X-PetCare-Verification-URL:\s*(.+)$/im);
+  const match = headers.match(new RegExp(`^${name}:\\s*(.+)$`, 'im'));
   return match ? match[1].replace(/\s/g, '').trim() : null;
 }
 
@@ -23,8 +23,9 @@ function batMayChuSMTP() {
         const end = buffer.indexOf('\r\n.\r\n');
         if (end < 0) return;
         const raw = buffer.slice(0, end).replace(/\r\n\.\./g, '\r\n.');
-        const link = docLienKetXacMinh(raw);
-        if (link && nguoiNhan) thuDaNhan.set(nguoiNhan.toLowerCase(), { link, raw });
+        const link = docHeader(raw, 'X-PetCare-Verification-URL');
+        const otp = docHeader(raw, 'X-PetCare-Verification-OTP');
+        if (link && nguoiNhan) thuDaNhan.set(nguoiNhan.toLowerCase(), { link, otp, raw });
         buffer = buffer.slice(end + 5);
         dangNhanThu = false;
         socket.write('250 2.0.0 Message accepted\r\n');
@@ -70,8 +71,12 @@ function layLienKetEmailDaNhan(email) {
   return thuDaNhan.get(String(email || '').trim().toLowerCase())?.link || null;
 }
 
+function layOtpEmailDaNhan(email) {
+  return thuDaNhan.get(String(email || '').trim().toLowerCase())?.otp || null;
+}
+
 function xoaThuDaNhan() {
   thuDaNhan.clear();
 }
 
-module.exports = { batMayChuSMTP, layLienKetEmailDaNhan, xoaThuDaNhan };
+module.exports = { batMayChuSMTP, layLienKetEmailDaNhan, layOtpEmailDaNhan, xoaThuDaNhan };

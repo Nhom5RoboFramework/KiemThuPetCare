@@ -33,8 +33,7 @@ Hoàn Thành Đơn Mẫu
     Hoàn Thành Đơn Mẫu
     Click Element    id:tabStats
     Wait Until Element Is Visible    id:statFrom
-    Input Text    id:statFrom    2026-01-01
-    Input Text    id:statTo    2026-12-31
+    Execute Javascript    document.getElementById('statFrom').value = new Date().getFullYear() + '-01-01'; document.getElementById('statTo').value = new Date().getFullYear() + '-12-31';
     Click Button    id:filterStatsBtn
     Wait Until Element Contains    id:statTotalOrders    1
 
@@ -43,11 +42,10 @@ Hoàn Thành Đơn Mẫu
     Hoàn Thành Đơn Mẫu
     Click Element    id:tabStats
     Wait Until Element Is Visible    id:statFrom
-    Input Text    id:statFrom    2026-01-01
+    Execute Javascript    document.getElementById('statFrom').value = new Date().getFullYear() + '-01-01'; document.getElementById('statTo').value = '';
     Click Button    id:filterStatsBtn
     Wait Until Element Contains    id:statTotalOrders    1
-    Clear Element Text    id:statFrom
-    Input Text    id:statTo    2026-12-31
+    Execute Javascript    document.getElementById('statFrom').value = ''; document.getElementById('statTo').value = new Date().getFullYear() + '-12-31';
     Click Button    id:filterStatsBtn
     Wait Until Element Contains    id:statTotalOrders    1
 
@@ -121,13 +119,17 @@ Hoàn Thành Đơn Mẫu
     ${token}=    Lấy Token Admin
     &{headers}=    Create Dictionary    Authorization=Bearer ${token}
     FOR    ${i}    IN RANGE    51
-        &{body}=    Create Dictionary    name=Audit Cat ${i}
-        POST On Session    petcare_api    /api/admin/categories    json=${body}    headers=${headers}
+        ${st}=    Set Variable If    ${i} % 2 == 0    locked    active
+        &{body}=    Create Dictionary    status=${st}
+        ${r}=    PUT On Session    petcare_api    /api/admin/users/2/status    json=${body}    headers=${headers}
+        Should Be Equal As Integers    ${r.status_code}    200
     END
     ${resp}=    GET On Session    petcare_api    /api/admin/audit-logs    headers=${headers}
     Should Be Equal As Integers    ${resp.status_code}    200
-    ${len}=    Get Length    ${resp.json()}[logs]
+    ${logs}=    Set Variable    ${resp.json()}
+    ${len}=    Get Length    ${logs}
     Should Be True    ${len} <= 50
+    Should Be True    ${logs}[0][id] > ${logs}[-1][id]
 
 [TC_ADMIN_RESET_001] Reset dữ liệu test xóa voucher và nhật ký thao tác
     [Tags]    high    smoke    reset_data

@@ -7,15 +7,15 @@ Documentation     Kiểm thử tìm kiếm, lọc, sắp xếp và phân trang s
 *** Test Cases ***
 [PRD-LIST-01] Danh sách có 21 sản phẩm và phân trang tám sản phẩm
     Wait Until Element Contains    id:resultCount    21 sản phẩm
-    Page Should Contain Element    css:.product-card
-    ${soLuong}=    Get Element Count    css:.product-card
+    Page Should Contain Element    css:#productList .product-card
+    ${soLuong}=    Get Element Count    css:#productList .product-card
     Should Be Equal As Integers    ${soLuong}    8
     Element Should Contain    id:pageInfo    Trang 1/3
     Click Button    id:nextPage
     Wait Until Element Contains    id:pageInfo    Trang 2/3
     Click Button    id:nextPage
     Wait Until Element Contains    id:pageInfo    Trang 3/3
-    ${soLuongTrangCuoi}=    Get Element Count    css:.product-card
+    ${soLuongTrangCuoi}=    Get Element Count    css:#productList .product-card
     Should Be Equal As Integers    ${soLuongTrangCuoi}    5
     Click Button    id:prevPage
     Wait Until Element Contains    id:pageInfo    Trang 2/3
@@ -71,12 +71,12 @@ Documentation     Kiểm thử tìm kiếm, lọc, sắp xếp và phân trang s
 [PRD-LIST-11] Sắp xếp giá tăng dần
     Select From List By Value    id:sortSelect    price_asc
     Click Button    id:applyFilter
-    Wait Until Element Contains    css:.product-card:first-child .product-name    Chuột bông cho mèo
+    Wait Until Element Contains    css:#productList .product-card:first-child .product-name    Chuột bông cho mèo
 
 [PRD-LIST-12] Sắp xếp giá giảm dần
     Select From List By Value    id:sortSelect    price_desc
     Click Button    id:applyFilter
-    Wait Until Element Contains    css:.product-card:first-child .product-name    Túi vận chuyển
+    Wait Until Element Contains    css:#productList .product-card:first-child .product-name    Túi vận chuyển
 
 [PRD-LIST-13] Xóa bộ lọc khôi phục danh sách sản phẩm
     Input Text    id:searchInput    khong-co-san-pham

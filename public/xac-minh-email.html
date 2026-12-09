@@ -1,20 +1,78 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Xác minh email - PetCare</title><link rel="stylesheet" href="css/style.css"></head>
 <body><div id="site-header"></div>
-<main class="container"><div class="card form-card">
+<main class="container"><div class="card form-card verify-card">
+  <div class="verify-status-icon loading" id="verifyIcon" aria-hidden="true"><span class="spinner"></span></div>
   <h1>Xác minh email</h1>
-  <p class="sub" id="verificationMessage">Đang xác minh địa chỉ email của bạn...</p>
-  <p><a href="login.html" id="loginLink">Đến trang đăng nhập</a></p>
+  <div class="sub" id="verificationMessage">Đang xác minh địa chỉ email của bạn...</div>
+
+  <div class="verify-actions" id="verifySuccessActions" hidden>
+    <a class="btn" href="login.html" id="loginLink" style="width:100%">Đăng nhập ngay</a>
+  </div>
+
+  <form class="verify-resend-form" id="verifyResendForm" hidden novalidate>
+    <p class="hint" style="margin-bottom:10px">Liên kết đã hết hạn hoặc không còn hiệu lực? Nhập email đã đăng ký để nhận liên kết mới:</p>
+    <div class="field"><label for="resendEmail">Email đã đăng ký</label><input id="resendEmail" type="email" placeholder="nhap@email.com" autocomplete="email"></div>
+    <div class="success" id="resendVerifySuccess"></div>
+    <div class="alert" id="resendVerifyError"></div>
+    <div class="verify-actions">
+      <button class="btn" type="submit" id="resendVerifyBtn">Gửi lại liên kết xác minh</button>
+      <a class="btn btn-outline" href="login.html" id="backLoginLink">Về trang đăng nhập</a>
+    </div>
+  </form>
 </div></main>
 <script src="js/app.js"></script>
 <script>
 (async function () {
-  const message = document.getElementById('verificationMessage');
+  const { $, call, setMsg, cooldown } = PetCare;
+  const RESEND_LABEL = 'Gửi lại liên kết xác minh';
+  const message = $('verificationMessage');
+  const icon = $('verifyIcon');
+
+  function showError(text) {
+    message.id = 'verifyError';
+    message.className = 'alert';
+    message.textContent = text;
+    icon.className = 'verify-status-icon is-error';
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>';
+    $('verifyResendForm').hidden = false;
+  }
+
+  function showSuccess(text) {
+    message.id = 'verifySuccess';
+    message.className = 'success';
+    message.textContent = text;
+    icon.className = 'verify-status-icon is-success';
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>';
+    $('verifySuccessActions').hidden = false;
+    try { localStorage.setItem('petcare_email_verified', String(Date.now())); } catch {}
+    if (typeof BroadcastChannel !== 'undefined') new BroadcastChannel('petcare_verify').postMessage({ verified: true });
+  }
+
   const token = new URLSearchParams(location.search).get('token');
-  if (!token) { message.textContent = 'Liên kết xác minh không hợp lệ hoặc đã hết hạn.'; return; }
-  const result = await PetCare.call('POST', '/api/auth/verify-email', { token });
-  message.textContent = result.data.message || result.data.error || 'Không thể xác minh email.';
-  if (result.status === 200) message.id = 'verifySuccess';
-  else message.id = 'verifyError';
+  if (!token) {
+    showError('Liên kết xác minh không hợp lệ hoặc đã hết hạn.');
+  } else {
+    const result = await call('POST', '/api/auth/verify-email', { token });
+    if (result.status === 200) showSuccess(result.data.message || 'Xác minh email thành công. Bạn có thể đăng nhập.');
+    else showError(result.data.error || 'Liên kết xác minh không hợp lệ hoặc đã hết hạn.');
+  }
+
+  $('verifyResendForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('resendEmail').value.trim();
+    setMsg('resendVerifySuccess', ''); setMsg('resendVerifyError', '');
+    if (!email) { setMsg('resendVerifyError', 'Vui lòng nhập địa chỉ email đã đăng ký.'); return; }
+    const btn = $('resendVerifyBtn');
+    btn.disabled = true; btn.textContent = 'Đang gửi...';
+    const r = await call('POST', '/api/auth/resend-verification', { email });
+    if (r.status === 200) {
+      setMsg('resendVerifySuccess', r.data.message);
+      cooldown(btn, 60, RESEND_LABEL);
+    } else {
+      setMsg('resendVerifyError', r.data.error || 'Chưa gửi được email xác minh.');
+      cooldown(btn, 0, RESEND_LABEL);
+    }
+  });
 })();
 </script></body></html>

@@ -15,6 +15,10 @@ Tạo Voucher Qua API
     &{body}=    Create Dictionary    code=${code}    type=${type}    value=${value}    minOrder=${minOrder}    maxUses=${maxUses}    expiresAt=${expiresAt}    isActive=${isActive}
     ${resp}=    POST On Session    petcare_api    /api/admin/vouchers    json=${body}    headers=${headers}
     Should Be Equal As Integers    ${resp.status_code}    201
+    IF    not ${isActive}
+        ${toggle}=    PUT On Session    petcare_api    /api/admin/vouchers/${resp.json()}[id]/toggle    headers=${headers}
+        Should Be Equal As Integers    ${toggle.status_code}    200
+    END
 
 Chuẩn Bị Giỏ Hàng Checkout
     [Arguments]    ${maSanPham}=2    ${soLuong}=3
@@ -40,7 +44,7 @@ Chuẩn Bị Giỏ Hàng Checkout
     Chuẩn Bị Giỏ Hàng Checkout    2    3
     Input Text    id:voucherCode    PETPCT20
     Click Button    id:applyVoucherBtn
-    Wait Until Element Contains    id:voucherMessage    20%
+    Wait Until Element Contains    id:voucherMessage    giảm 21.000đ
     Click Button    id:placeOrderButton
     Wait Until Element Is Visible    id:orderSuccess
 
@@ -77,7 +81,7 @@ Chuẩn Bị Giỏ Hàng Checkout
     Chuẩn Bị Giỏ Hàng Checkout    2    1
     Input Text    id:voucherCode    KHONGCO
     Click Button    id:applyVoucherBtn
-    Wait Until Element Contains    id:voucherMessage    không hợp lệ
+    Wait Until Element Contains    id:voucherMessage    không tồn tại
     Input Text    id:voucherCode    OFFVOUCHER
     Click Button    id:applyVoucherBtn
     Wait Until Element Contains    id:voucherMessage    ngừng

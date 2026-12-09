@@ -23,7 +23,7 @@ Lấy Token Đăng Nhập
     [Tags]    high    smoke    trang_thai_sp
     Đăng Nhập Quản Trị Viên
     Wait Until Element Is Visible    id:adminProductList
-    Click Element    xpath://*[@id="adminProductList"]//tr[contains(.,'Pate cho mèo')]//button[contains(.,'Tắt bán')]
+    Click Element    xpath://*[@id="adminProductList"]//tr[contains(.,'Pate cho mèo')]//button[contains(@class,'toggle-product') and normalize-space()='Ẩn']
     Wait Until Element Contains    id:productMessage    Đã
     Go To    ${DIA_CHI_WEB}/index.html
     Wait Until Element Is Visible    id:searchInput
@@ -35,9 +35,9 @@ Lấy Token Đăng Nhập
     [Tags]    high    trang_thai_sp
     Đăng Nhập Quản Trị Viên
     Wait Until Element Is Visible    id:adminProductList
-    Click Element    xpath://*[@id="adminProductList"]//tr[contains(.,'Pate cho mèo')]//button[contains(.,'Tắt bán')]
+    Click Element    xpath://*[@id="adminProductList"]//tr[contains(.,'Pate cho mèo')]//button[contains(@class,'toggle-product') and normalize-space()='Ẩn']
     Wait Until Element Contains    id:productMessage    Đã
-    Click Element    xpath://*[@id="adminProductList"]//tr[contains(.,'Pate cho mèo')]//button[contains(.,'Mở bán')]
+    Click Element    xpath://*[@id="adminProductList"]//tr[contains(.,'Pate cho mèo')]//button[contains(@class,'toggle-product') and normalize-space()='Hiện']
     Wait Until Element Contains    id:productMessage    Đã
     Go To    ${DIA_CHI_WEB}/index.html
     Wait Until Element Is Visible    id:searchInput
@@ -49,19 +49,22 @@ Lấy Token Đăng Nhập
     [Tags]    high    smoke    anh_san_pham
     ${token}=    Lấy Token Đăng Nhập    admin@petcare.vn    Admin123
     &{headers}=    Create Dictionary    Authorization=Bearer ${token}
-    &{body}=    Create Dictionary    dataUrl=${PNG_1X1_BASE64}    filename=test.png
+    &{body}=    Create Dictionary    data=${PNG_1X1_BASE64}
     ${resp}=    POST On Session    petcare_api    /api/admin/upload    json=${body}    headers=${headers}
-    Should Be Equal As Integers    ${resp.status_code}    200
+    Should Be Equal As Integers    ${resp.status_code}    201
     Should Contain    ${resp.json()}[url]    /uploads/
 
 [TC_ADMIN_PRODUCT_IMAGE_002] Tải ảnh JPEG, WEBP và GIF hợp lệ
     [Tags]    medium    anh_san_pham
     ${token}=    Lấy Token Đăng Nhập    admin@petcare.vn    Admin123
     &{headers}=    Create Dictionary    Authorization=Bearer ${token}
-    FOR    ${mime}    ${ext}    IN    image/jpeg    jpg    image/webp    webp    image/gif    gif
-        &{body}=    Create Dictionary    dataUrl=data:${mime};base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=    filename=test.${ext}
+    FOR    ${mime}    ${ext}    ${b64}    IN
+    ...    image/jpeg    jpg    /9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=
+    ...    image/webp    webp    UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=
+    ...    image/gif    gif    R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
+        &{body}=    Create Dictionary    data=data:${mime};base64,${b64}
         ${resp}=    POST On Session    petcare_api    /api/admin/upload    json=${body}    headers=${headers}
-        Should Be Equal As Integers    ${resp.status_code}    200
+        Should Be Equal As Integers    ${resp.status_code}    201
         Should End With    ${resp.json()}[url]    .${ext}
     END
 
@@ -69,7 +72,7 @@ Lấy Token Đăng Nhập
     [Tags]    medium    anh_san_pham
     ${token}=    Lấy Token Đăng Nhập    admin@petcare.vn    Admin123
     &{headers}=    Create Dictionary    Authorization=Bearer ${token}
-    &{body}=    Create Dictionary    dataUrl=data:application/pdf;base64,JVBERi0xLjQ=    filename=test.pdf
+    &{body}=    Create Dictionary    data=data:application/pdf;base64,JVBERi0xLjQ=
     ${resp}=    POST On Session    petcare_api    /api/admin/upload    json=${body}    headers=${headers}    expected_status=400
     Should Be Equal As Integers    ${resp.status_code}    400
 
@@ -78,7 +81,7 @@ Lấy Token Đăng Nhập
     ${token}=    Lấy Token Đăng Nhập    admin@petcare.vn    Admin123
     &{headers}=    Create Dictionary    Authorization=Bearer ${token}
     ${big_b64}=    Evaluate    'A' * 4200000
-    &{body}=    Create Dictionary    dataUrl=data:image/png;base64,${big_b64}    filename=big.png
+    &{body}=    Create Dictionary    data=data:image/png;base64,${big_b64}
     ${resp}=    POST On Session    petcare_api    /api/admin/upload    json=${body}    headers=${headers}    expected_status=any
     Should Be True    ${resp.status_code} in [400, 413]
 
@@ -86,9 +89,9 @@ Lấy Token Đăng Nhập
     [Tags]    high    anh_san_pham
     ${token}=    Lấy Token Đăng Nhập    admin@petcare.vn    Admin123
     &{headers}=    Create Dictionary    Authorization=Bearer ${token}
-    &{body}=    Create Dictionary    dataUrl=${PNG_1X1_BASE64}    filename=serve.png
+    &{body}=    Create Dictionary    data=${PNG_1X1_BASE64}
     ${resp}=    POST On Session    petcare_api    /api/admin/upload    json=${body}    headers=${headers}
-    Should Be Equal As Integers    ${resp.status_code}    200
+    Should Be Equal As Integers    ${resp.status_code}    201
     ${img_url}=    Set Variable    ${resp.json()}[url]
     ${get_resp}=    GET On Session    petcare_api    ${img_url}
     Should Be Equal As Integers    ${get_resp.status_code}    200
@@ -96,7 +99,7 @@ Lấy Token Đăng Nhập
 [TC_ADMIN_PRODUCT_IMAGE_006] Từ chối tải ảnh không có quyền admin
     [Tags]    high    anh_san_pham
     Create Session    petcare_api    ${DIA_CHI_WEB}
-    &{body}=    Create Dictionary    dataUrl=${PNG_1X1_BASE64}    filename=unauth.png
+    &{body}=    Create Dictionary    data=${PNG_1X1_BASE64}
     ${resp1}=    POST On Session    petcare_api    /api/admin/upload    json=${body}    expected_status=401
     Should Be Equal As Integers    ${resp1.status_code}    401
     ${token}=    Lấy Token Đăng Nhập    khach@petcare.vn    Khach123

@@ -77,17 +77,21 @@ Documentation     Kiểm thử đăng nhập, khóa tài khoản và phân quy�
 
 [ACC-LOGIN-07] Khóa đăng nhập sau năm lần nhập sai liên tiếp
     Go To    ${DIA_CHI_WEB}/login.html
+    Wait Until Element Is Visible    id:email
     Input Text    id:email    khach@petcare.vn
     FOR    ${lanThu}    IN RANGE    4
         Input Password    id:password    Sai12345
         Click Button    id:loginButton
+        Wait Until Element Is Visible    id:loginError
         Wait Until Element Contains    id:loginError    Email hoặc mật khẩu không chính xác
     END
     Input Password    id:password    Sai12345
     Click Button    id:loginButton
+    Wait Until Element Is Visible    id:loginError
     Wait Until Element Contains    id:loginError    Tài khoản tạm khóa
     Input Password    id:password    Khach123
     Click Button    id:loginButton
+    Wait Until Element Is Visible    id:loginError
     Wait Until Element Contains    id:loginError    Tài khoản tạm khóa
 
 [ACC-LOGIN-08] Tài khoản được mở đăng nhập lại sau khi hết thời gian khóa
@@ -102,7 +106,7 @@ Documentation     Kiểm thử đăng nhập, khóa tài khoản và phân quy�
             Wait Until Element Contains    id:loginError    Tài khoản tạm khóa
         END
     END
-    Sleep    2 seconds
+    Sleep    10 seconds
     Input Password    id:password    Khach123
     Click Button    id:loginButton
     Wait Until Location Contains    index.html
