@@ -24,10 +24,11 @@ Mở Trang PetCare
         Call Method    ${options}    add_argument    --disable-dev-shm-usage
         Call Method    ${options}    add_argument    --window-size\=1440,1000
         Open Browser    ${DIA_CHI_WEB}/${trang}    ${TRINH_DUYET}    options=${options}
+        Set Selenium Speed    0 seconds
     ELSE
         Open Browser    ${DIA_CHI_WEB}/${trang}    ${TRINH_DUYET}
+        Set Selenium Speed    ${TOC_DO_SELENIUM}
     END
-    Set Selenium Speed    ${TOC_DO_SELENIUM}
     Set Window Size    1440    1000
 
 Chuẩn Bị Ca Kiểm Thử
