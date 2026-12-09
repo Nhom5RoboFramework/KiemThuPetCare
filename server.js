@@ -3,6 +3,13 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+
+// Tự nạp cấu hình từ tệp .env (nếu có) khi chạy thông thường, không ghi đè biến môi trường đã đặt sẵn.
+const ENV_FILE = path.join(__dirname, '.env');
+if (process.env.NODE_ENV !== 'test' && fs.existsSync(ENV_FILE) && typeof process.loadEnvFile === 'function') {
+  try { process.loadEnvFile(ENV_FILE); } catch (e) { console.warn('Không đọc được tệp .env:', e.message); }
+}
+
 const { find, HttpError } = require('./src/router');
 require('./src/db');
 require('./src/routes/account');

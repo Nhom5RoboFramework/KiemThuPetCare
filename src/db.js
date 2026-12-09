@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS orders (
   phone TEXT NOT NULL,
   address TEXT NOT NULL,
   payment_method TEXT NOT NULL CHECK (payment_method IN ('cod','bank')),
+  payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid','pending_verify','paid')),
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS vouchers (
@@ -94,15 +95,24 @@ const userColumns = db.prepare('PRAGMA table_info(users)').all();
 if (!userColumns.some(column => column.name === 'email_verified')) {
   db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1 CHECK (email_verified IN (0,1))');
 }
+const orderCols = db.prepare('PRAGMA table_info(orders)').all();
+if (!orderCols.some(c => c.name === 'payment_status')) {
+  db.exec("ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid','pending_verify','paid'))");
+}
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS email_verification_tokens (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
+  otp_hash TEXT NOT NULL DEFAULT '',
+  otp_attempts INTEGER NOT NULL DEFAULT 0,
   expires_at INTEGER NOT NULL,
   created_at INTEGER NOT NULL
 );
 `);
+const tokenCols = db.prepare('PRAGMA table_info(email_verification_tokens)').all();
+if (!tokenCols.some(c => c.name === 'otp_hash')) db.exec("ALTER TABLE email_verification_tokens ADD COLUMN otp_hash TEXT NOT NULL DEFAULT ''");
+if (!tokenCols.some(c => c.name === 'otp_attempts')) db.exec('ALTER TABLE email_verification_tokens ADD COLUMN otp_attempts INTEGER NOT NULL DEFAULT 0');
 
 // Chạy nhiều lệnh trong một giao dịch: lỗi thì hoàn tác toàn bộ.
 function tx(fn) {
@@ -138,6 +148,13 @@ const PRODUCTS = [
   [5, 'Áo mưa cho chó', 'Mẫu cũ, đã ngừng bán.', '☔', 100000, 10, 0],
 ];
 
+function seedDefaultVoucher(now) {
+  db.prepare('INSERT OR IGNORE INTO vouchers (code, type, value, min_order, max_uses, expires_at, is_active, created_at) VALUES (?,?,?,?,?,?,1,?)')
+    .run('PETFIX10', 'fixed', 10000, 0, 0, '', now || new Date().toISOString());
+}
+
+const IS_TEST_ENV = process.env.NODE_ENV === 'test' || process.env.ENABLE_TEST_API === '1';
+
 function seed() {
   const now = new Date().toISOString();
   const insU = db.prepare('INSERT INTO users (fullname, email, phone, address, password_hash, role, status, email_verified, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
@@ -148,6 +165,7 @@ function seed() {
   CATEGORIES.forEach(c => insC.run(c));
   const insP = db.prepare('INSERT INTO products (category_id, name, description, image, price, stock, is_active, created_at) VALUES (?,?,?,?,?,?,?,?)');
   PRODUCTS.forEach((p, i) => insP.run(p[0], p[1], p[2], p[3], p[4], p[5], p[6], new Date(Date.now() - (PRODUCTS.length - i) * 60000).toISOString()));
+  if (!IS_TEST_ENV) seedDefaultVoucher(now);
 }
 
 // Xóa sạch dữ liệu và nạp lại dữ liệu mẫu (dùng cho kiểm thử và lần chạy đầu).
@@ -160,5 +178,6 @@ function reset() {
 }
 
 if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0) reset();
+else if (!IS_TEST_ENV && db.prepare('SELECT COUNT(*) AS n FROM vouchers').get().n === 0) seedDefaultVoucher();
 
 module.exports = { db, tx, reset };

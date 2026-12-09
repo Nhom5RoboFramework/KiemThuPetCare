@@ -64,11 +64,15 @@ Documentation     Kiểm thử trạng thái, bộ lọc đơn và thống kê q
     Should Not Be Empty    ${maDon}
 
 [ADMIN-ORDER-03] Quản trị viên hủy đơn và hoàn tồn kho
+    Go To    ${DIA_CHI_WEB}/product.html?id=2
+    Wait Until Element Contains    id:productStock    Còn 100 sản phẩm
     Đăng Nhập Khách Hàng
     Thêm Sản Phẩm Vào Giỏ    2    2
     Go To    ${DIA_CHI_WEB}/checkout.html
     Click Button    id:placeOrderButton
     Wait Until Element Is Visible    id:orderSuccess
+    Go To    ${DIA_CHI_WEB}/product.html?id=2
+    Wait Until Element Contains    id:productStock    Còn 98 sản phẩm
     Xác Nhận Đăng Xuất
     Đăng Nhập Quản Trị Viên
     Click Button    id:tabOrders

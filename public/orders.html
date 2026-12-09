@@ -11,14 +11,17 @@
     <p>Người nhận: <b id="detailReceiver"></b> · <span id="detailPhone"></span></p>
     <p>Địa chỉ: <span id="detailAddress"></span></p><p>Thanh toán: <span id="detailPayment"></span></p>
     <table style="margin-top:12px"><thead><tr><th>Sản phẩm</th><th class="num">Đơn giá</th><th class="num">Số lượng</th><th class="num">Thành tiền</th></tr></thead><tbody id="detailItems"></tbody></table>
-    <p style="margin-top:12px;font-weight:700;font-size:18px">Tổng tiền: <span id="detailTotal" style="color:var(--orange)"></span></p>
-    <button class="btn btn-danger" id="cancelOrderButton" type="button" style="display:none">Hủy đơn hàng</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px">
+      <p style="font-weight:600;font-size:18px;margin:0">Tổng tiền: <span id="detailTotal" style="color:var(--burgundy)"></span></p>
+      <button class="btn btn-danger" id="cancelOrderButton" type="button" style="display:none">Hủy đơn hàng</button>
+    </div>
+    <div id="orderBankBox"></div>
   </div>
 </main>
 <script src="js/app.js"></script>
 <script>
 (async function () {
-  const { $, esc, money, call, setMsg, statusBadge, dateText } = PetCare;
+  const { $, esc, money, call, setMsg, statusBadge, paymentBadge, renderBankBox, dateText } = PetCare;
   if (!(await PetCare.requireLogin())) return;
   let current = null;
   async function loadList() {
@@ -35,9 +38,10 @@
     $('orderDetail').style.display = 'block';
     $('detailCode').textContent = o.code; $('detailStatus').innerHTML = statusBadge(o.status);
     $('detailReceiver').textContent = o.receiver; $('detailPhone').textContent = o.phone; $('detailAddress').textContent = o.address;
-    $('detailPayment').textContent = o.paymentMethod === 'cod' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản';
+    $('detailPayment').innerHTML = (o.paymentMethod === 'cod' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản ngân hàng') + ' ' + paymentBadge(o.paymentStatus) + ` · Thu hộ khi nhận: <b>${money(o.codAmount ?? o.total)}</b>`;
     $('detailItems').innerHTML = o.items.map(i => `<tr><td>${esc(i.name)}</td><td class="num">${money(i.price)}</td><td class="num">${i.quantity}</td><td class="num">${money(i.lineTotal)}</td></tr>`).join('');
     $('detailTotal').textContent = money(o.total);
+    renderBankBox($('orderBankBox'), o, updated => { current = updated; $('detailPayment').innerHTML = 'Chuyển khoản ngân hàng ' + paymentBadge(updated.paymentStatus); });
     $('cancelOrderButton').style.display = o.status === 'pending' ? 'inline-block' : 'none';
   }
   $('orderList').addEventListener('click', e => { if (e.target.classList.contains('view-order')) { setMsg('orderMessage', ''); setMsg('successMessage', ''); showDetail(e.target.dataset.id); } });

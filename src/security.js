@@ -1,6 +1,9 @@
 // Băm mật khẩu (scrypt) và token đăng nhập (HS256) bằng module crypto có sẵn.
 const crypto = require('crypto');
 
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is required in production');
+}
 const SECRET = process.env.JWT_SECRET || 'petcare-dev-secret-doi-khi-trien-khai';
 const TOKEN_TTL_SECONDS = 2 * 60 * 60; // 2 giờ
 

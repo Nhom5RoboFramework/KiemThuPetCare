@@ -8,6 +8,7 @@ const {
   RESEND_WAIT_MS,
   taoTokenXacMinh,
   layTokenHopLe,
+  kiemTraOtp,
   xoaToken,
   taoLienKetXacMinh,
   guiEmailXacMinh,
@@ -30,14 +31,15 @@ api.post('/api/auth/register', async ctx => {
   const email = String(b.email).trim().toLowerCase();
   if (db.prepare('SELECT 1 FROM users WHERE lower(email) = ?').get(email))
     throw new HttpError(409, 'Email đã tồn tại.', { email: 'Email đã tồn tại.' });
+  const fullname = String(b.fullname).trim();
   const result = db.prepare(`INSERT INTO users (fullname, email, phone, password_hash, email_verified, created_at)
     VALUES (?, ?, ?, ?, 0, ?)`).run(
-    String(b.fullname).trim(), email, String(b.phone).trim(), hashPassword(b.password), new Date().toISOString(),
+    fullname, email, String(b.phone).trim(), hashPassword(b.password), new Date().toISOString(),
   );
   const userId = Number(result.lastInsertRowid);
-  const token = taoTokenXacMinh(userId);
+  const { token, otp } = taoTokenXacMinh(userId);
   try {
-    await guiEmailXacMinh(email, taoLienKetXacMinh(token));
+    await guiEmailXacMinh(email, taoLienKetXacMinh(token), fullname, otp);
   } catch (error) {
     xoaToken(userId);
     console.error('Không gửi được email xác minh:', error.message);
@@ -46,22 +48,30 @@ api.post('/api/auth/register', async ctx => {
   return [201, { message: 'Đăng ký thành công. Vui lòng xác minh email trước khi đăng nhập.' }];
 });
 
-// Xác minh email bằng token dùng một lần, có thời hạn.
+// Xác minh email bằng token (liên kết) hoặc mã OTP 6 chữ số (dùng một lần, có thời hạn).
 api.post('/api/auth/verify-email', ctx => {
-  const record = layTokenHopLe(ctx.body.token);
-  if (!record || record.expires_at <= Date.now()) {
-    if (record) xoaToken(record.id);
-    throw new HttpError(400, 'Liên kết xác minh không hợp lệ hoặc đã hết hạn.');
+  let userId;
+  if (ctx.body.otp !== undefined) {
+    const check = kiemTraOtp(ctx.body.email, ctx.body.otp);
+    if (!check.ok) throw new HttpError(400, check.error);
+    userId = check.id;
+  } else {
+    const record = layTokenHopLe(ctx.body.token);
+    if (!record || record.expires_at <= Date.now()) {
+      if (record) xoaToken(record.id);
+      throw new HttpError(400, 'Liên kết xác minh không hợp lệ hoặc đã hết hạn.');
+    }
+    userId = record.id;
   }
-  db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(record.id);
-  xoaToken(record.id);
+  db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(userId);
+  xoaToken(userId);
   return { message: 'Xác minh email thành công. Bạn có thể đăng nhập.' };
 });
 
 // Gửi lại email với phản hồi chung để không tiết lộ email có đăng ký hay chưa.
 api.post('/api/auth/resend-verification', async ctx => {
   const email = String(ctx.body.email ?? '').trim().toLowerCase();
-  const user = db.prepare('SELECT id, email, email_verified FROM users WHERE lower(email) = ?').get(email);
+  const user = db.prepare('SELECT id, fullname, email, email_verified FROM users WHERE lower(email) = ?').get(email);
   const reply = 'Nếu email cần xác minh, PetCare sẽ gửi liên kết đến địa chỉ đó. Hãy chờ ít nhất 1 phút trước khi yêu cầu gửi lại.';
   if (!user || user.email_verified) return { message: reply };
 
@@ -69,9 +79,9 @@ api.post('/api/auth/resend-verification', async ctx => {
   if (current && Date.now() - current.created_at < RESEND_WAIT_MS)
     return { message: reply };
 
-  const token = taoTokenXacMinh(user.id);
+  const { token, otp } = taoTokenXacMinh(user.id);
   try {
-    await guiEmailXacMinh(user.email, taoLienKetXacMinh(token));
+    await guiEmailXacMinh(user.email, taoLienKetXacMinh(token), user.fullname, otp);
   } catch (error) {
     xoaToken(user.id);
     console.error('Không gửi được email xác minh:', error.message);

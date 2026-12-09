@@ -50,7 +50,7 @@ Force Tags        quan_tri    danh_muc
     Wait Until Element Contains    id:categoryMessage    Đã thêm danh mục
     Input Text    id:cName    đỒ DÙNG DU LỊCH
     Click Button    id:saveCategoryButton
-    Wait Until Element Contains    id:categoryError    tồn tại
+    Wait Until Element Contains    id:cNameError    tồn tại
 
 [TC_ADMIN_CATEGORY_005] Sửa tên danh mục và giữ liên kết sản phẩm
     [Tags]    high
@@ -72,6 +72,8 @@ Force Tags        quan_tri    danh_muc
     Click Element    id:tabCategories
     Wait Until Element Is Visible    id:adminCategoryList
     Click Element    xpath://*[@id="adminCategoryList"]//tr[contains(.,'Thức ăn')]//button[contains(.,'Xóa')]
+    Wait Until Element Contains    xpath://*[@id="adminCategoryList"]//tr[contains(.,'Thức ăn')]    Bấm lại để xóa
+    Click Element    xpath://*[@id="adminCategoryList"]//tr[contains(.,'Thức ăn')]//button[contains(.,'Bấm lại để xóa')]
     Wait Until Element Contains    id:categoryError    đang có sản phẩm
 
 [TC_ADMIN_CATEGORY_007] Xóa danh mục trống
@@ -83,5 +85,7 @@ Force Tags        quan_tri    danh_muc
     Click Button    id:saveCategoryButton
     Wait Until Element Contains    id:categoryMessage    Đã thêm danh mục
     Click Element    xpath://*[@id="adminCategoryList"]//tr[contains(.,'Danh mục tạm')]//button[contains(.,'Xóa')]
+    Wait Until Element Contains    xpath://*[@id="adminCategoryList"]//tr[contains(.,'Danh mục tạm')]    Bấm lại để xóa
+    Click Element    xpath://*[@id="adminCategoryList"]//tr[contains(.,'Danh mục tạm')]//button[contains(.,'Bấm lại để xóa')]
     Wait Until Element Contains    id:categoryMessage    Đã xóa danh mục
     Element Should Not Contain    id:adminCategoryList    Danh mục tạm

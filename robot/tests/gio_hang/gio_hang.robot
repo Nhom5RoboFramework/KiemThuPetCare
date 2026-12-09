@@ -16,7 +16,8 @@ Documentation     Kiểm thử thêm, cập nhật và xóa sản phẩm trong g
     Click Button    id:addToCartButton
     Wait Until Element Contains    id:successMessage    Đã thêm vào giỏ hàng
     Go To    ${DIA_CHI_WEB}/cart.html
-    Wait Until Element Is Visible    id:cartTotal
+    Wait Until Element Is Visible    css:.item-select
+    Click Element    css:.item-select
     Wait Until Element Contains    id:cartTotal    70.000đ
     Element Should Contain    id:cartCount    2
 
@@ -50,7 +51,8 @@ Documentation     Kiểm thử thêm, cập nhật và xóa sản phẩm trong g
     Đăng Nhập Khách Hàng
     Thêm Sản Phẩm Vào Giỏ    2    2
     Go To    ${DIA_CHI_WEB}/cart.html
-    Wait Until Element Is Visible    css:.qty-input
+    Wait Until Element Is Visible    css:.item-select
+    Click Element    css:.item-select
     Click Element    css:.qty-input
     Press Keys    css:.qty-input    CTRL+A    101    TAB
     Wait Until Element Contains    id:cartMessage    vượt quá tồn kho
@@ -60,7 +62,8 @@ Documentation     Kiểm thử thêm, cập nhật và xóa sản phẩm trong g
     Đăng Nhập Khách Hàng
     Thêm Sản Phẩm Vào Giỏ    2    2
     Go To    ${DIA_CHI_WEB}/cart.html
-    Wait Until Element Is Visible    css:.qty-input
+    Wait Until Element Is Visible    css:.item-select
+    Click Element    css:.item-select
     Wait Until Element Contains    id:cartTotal    70.000đ
     Click Element    css:.qty-input
     Press Keys    css:.qty-input    CTRL+A    3    TAB
@@ -81,3 +84,25 @@ Documentation     Kiểm thử thêm, cập nhật và xóa sản phẩm trong g
     Wait Until Element Is Visible    id:clearCart
     Click Button    id:clearCart
     Wait Until Element Is Visible    id:emptyCart
+
+[CART-10] Chỉ đặt hàng các sản phẩm được chọn và giữ lại sản phẩm chưa chọn
+    Đăng Nhập Khách Hàng
+    Thêm Sản Phẩm Vào Giỏ    1    1
+    Thêm Sản Phẩm Vào Giỏ    2    2
+    Go To    ${DIA_CHI_WEB}/cart.html
+    Wait Until Element Is Visible    id:cartTotal
+    Element Should Contain    id:cartTotal    0đ
+    Click Element    id:checkoutButton
+    Wait Until Element Contains    id:cartMessage    chọn ít nhất một sản phẩm
+    Click Element    css:.item-select[data-id="2"]
+    Wait Until Element Contains    id:cartTotal    70.000đ
+    Click Element    id:checkoutButton
+    Wait Until Location Contains    checkout.html?items=2
+    Wait Until Element Is Visible    id:placeOrderButton
+    Element Should Contain    id:orderTotal    70.000đ
+    Click Button    id:placeOrderButton
+    Wait Until Element Is Visible    id:orderSuccess
+    Element Should Contain    id:orderTotalDone    70.000đ
+    Go To    ${DIA_CHI_WEB}/cart.html
+    Wait Until Element Is Visible    css:.item-select[data-id="1"]
+    Page Should Not Contain Element    css:.item-select[data-id="2"]

@@ -1,14 +1,34 @@
-// Dùng chung cho khách hàng và admin: định dạng đơn, hoàn tồn kho.
+// Dùng chung cho khách hàng và admin: định dạng đơn, thông tin VietQR, hoàn tồn kho.
 const { db } = require('./db');
 
 const STATUS_TEXT = { pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', shipping: 'Đang giao', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
+const PAYMENT_STATUS_TEXT = { unpaid: 'Chưa thanh toán', pending_verify: 'Chờ xác nhận chuyển khoản', paid: 'Đã thanh toán' };
 // Luồng hợp lệ (mục 4.2 của tài liệu thiết kế)
 const TRANSITIONS = { pending: ['confirmed', 'cancelled'], confirmed: ['shipping', 'cancelled'], shipping: ['completed'], completed: [], cancelled: [] };
 
+function bankTransferInfo(o) {
+  const bankCode = (process.env.BANK_CODE || 'MB').trim();
+  const accountNo = (process.env.BANK_ACCOUNT || '0123456789').trim();
+  const accountName = (process.env.BANK_OWNER || 'PETCARE STORE').trim();
+  const content = o.code || '';
+  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankCode)}-${encodeURIComponent(accountNo)}-compact2.png?amount=${encodeURIComponent(o.total)}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(accountName)}`;
+  return { bankCode, accountNo, accountName, amount: o.total, content, qrUrl };
+}
+
 function formatOrder(o, withItems) {
-  const out = { id: o.id, code: o.code, status: o.status, statusText: STATUS_TEXT[o.status], total: o.total, receiver: o.receiver, phone: o.phone, address: o.address, paymentMethod: o.payment_method, createdAt: o.created_at };
+  const payStatus = o.payment_status || 'unpaid';
+  const out = {
+    id: o.id, code: o.code, status: o.status, statusText: STATUS_TEXT[o.status],
+    total: o.total, receiver: o.receiver, phone: o.phone, address: o.address,
+    paymentMethod: o.payment_method, paymentStatus: payStatus, paymentStatusText: PAYMENT_STATUS_TEXT[payStatus],
+    codAmount: payStatus === 'paid' ? 0 : o.total,
+    createdAt: o.created_at,
+  };
   if (o.customer_name !== undefined) { out.customerName = o.customer_name; out.customerEmail = o.customer_email; }
-  if (withItems) out.items = db.prepare('SELECT product_id AS productId, product_name AS name, unit_price AS price, quantity FROM order_items WHERE order_id = ? ORDER BY id').all(o.id).map(i => ({ ...i, lineTotal: i.price * i.quantity }));
+  if (withItems) {
+    out.items = db.prepare('SELECT product_id AS productId, product_name AS name, unit_price AS price, quantity FROM order_items WHERE order_id = ? ORDER BY id').all(o.id).map(i => ({ ...i, lineTotal: i.price * i.quantity }));
+    if (o.payment_method === 'bank' && o.total > 0) out.bankInfo = bankTransferInfo(o);
+  }
   return out;
 }
 // Hủy đơn: đổi trạng thái và hoàn lại tồn kho (gọi trong giao dịch)
@@ -18,4 +38,4 @@ function cancelAndRestock(orderId) {
   items.forEach(i => up.run(i.quantity, i.product_id));
   db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(orderId);
 }
-module.exports = { STATUS_TEXT, TRANSITIONS, formatOrder, cancelAndRestock };
+module.exports = { STATUS_TEXT, PAYMENT_STATUS_TEXT, TRANSITIONS, formatOrder, cancelAndRestock };
