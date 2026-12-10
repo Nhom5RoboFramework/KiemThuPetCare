@@ -1,7 +1,7 @@
 # PetCare – web thương mại điện tử (đối tượng kiểm thử)
 
 Web bán đồ dùng cho thú cưng, có máy chủ và cơ sở dữ liệu thật. Dùng làm đối tượng kiểm thử cho đề tài
-"Kiểm thử trên nền web bằng Robot Framework". Thiết kế chi tiết nằm trong tài liệu `PhanTichThietKe_PetCare.docx`.
+"Kiểm thử trên nền web bằng Robot Framework". Thiết kế chi tiết nằm trong tài liệu `docs/PhanTichThietKe_PetCare.docx`.
 
 ## Chạy
 
