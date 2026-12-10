@@ -28,7 +28,7 @@ Force Tags        quan_tri    voucher_admin
     Input Text    id:vValue    20
     Input Text    id:vMinOrder    50000
     Input Text    id:vMaxUses    5
-    Input Text    id:vExpiresAt    2099-12-31
+    Execute Javascript    document.getElementById('vExpiresAt').value = '2099-12-31';
     Click Button    id:saveVoucherButton
     Wait Until Element Contains    id:voucherMessage    Đã tạo voucher
     Element Should Contain    id:adminVoucherList    PETPCT20
@@ -109,9 +109,9 @@ Force Tags        quan_tri    voucher_admin
     Click Button    id:saveVoucherButton
     Wait Until Element Contains    id:voucherMessage    Đã tạo voucher
     Click Element    xpath://*[@id="adminVoucherList"]//tr[contains(.,'PETFIX10')]//button[contains(.,'Tắt')]
-    Wait Until Element Contains    id:voucherMessage    Đã
+    Wait Until Element Is Visible    xpath://*[@id="adminVoucherList"]//tr[contains(.,'PETFIX10')]//button[contains(.,'Bật')]
     Click Element    xpath://*[@id="adminVoucherList"]//tr[contains(.,'PETFIX10')]//button[contains(.,'Bật')]
-    Wait Until Element Contains    id:voucherMessage    Đã
+    Wait Until Element Is Visible    xpath://*[@id="adminVoucherList"]//tr[contains(.,'PETFIX10')]//button[contains(.,'Tắt')]
 
 [TC_VOUCHER_ADMIN_008] Xóa voucher sau thao tác xác nhận lần hai
     [Tags]    medium
@@ -147,7 +147,7 @@ Force Tags        quan_tri    voucher_admin
     Input Text    id:vValue    20
     Input Text    id:vMinOrder    50000
     Input Text    id:vMaxUses    10
-    Input Text    id:vExpiresAt    2099-12-31
+    Execute Javascript    document.getElementById('vExpiresAt').value = '2099-12-31';
     Click Button    id:saveVoucherButton
     Wait Until Element Contains    id:voucherMessage    Đã cập nhật voucher PETEDIT20
     Element Should Contain    id:adminVoucherList    PETEDIT20

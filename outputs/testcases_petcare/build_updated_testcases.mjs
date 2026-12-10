@@ -7,7 +7,8 @@ import { createRequire } from 'node:module';
 const outDir = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(path.join(outDir, 'entry.cjs'));
 const { FileBlob, SpreadsheetFile } = require('@oai/artifact-tool');
-const source = path.join(outDir, 'testcase_petcare.xlsx');
+const source = path.resolve(outDir, '..', '..', 'robot', 'testcases_petcare.xlsx');
+const target = source;
 
 const owners = {
   account: 'Nguyễn Thành Đạt',
@@ -166,5 +167,5 @@ await fs.writeFile(`${outDir}/preview_updated_cases.png`,new Uint8Array(await pr
 const allocationPreview = await workbook.render({sheetName:'Phân công',range:'A1:C7',scale:0.85,format:'png'});
 await fs.writeFile(`${outDir}/preview_updated_assignment.png`,new Uint8Array(await allocationPreview.arrayBuffer()));
 const output = await SpreadsheetFile.exportXlsx(workbook);
-await output.save(`${outDir}/testcase_petcare_updated.xlsx`);
-console.log(JSON.stringify({added:cases.length,total:120+cases.length,owners:addedCounts,path:`${outDir}/testcase_petcare_updated.xlsx`}));
+await output.save(target);
+console.log(JSON.stringify({added:cases.length,total:120+cases.length,owners:addedCounts,path:target}));
